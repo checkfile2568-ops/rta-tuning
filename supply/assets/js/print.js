@@ -178,6 +178,12 @@ App.view('print', {
       U.$('.page-h h1').textContent = 'รายงานวัสดุคงเหลือ ' + M.rep.label;
       html = Monthly.sheetHtml(M.rep, M.showVal, M.info || {});
       margin = 1.5; landscape = !!M.showVal;
+    } else if (params[0] === 'count') {
+      const C = App.S.forms.countPrint;
+      if (!C || !C.items) { location.replace('#/yearend'); return; }
+      U.$('.page-h h1').textContent = 'ใบตรวจนับวัสดุคงเหลือ ปีงบ ' + C.fy;
+      html = YearEnd.countSheet(C);
+      margin = 1.5;
     } else if (params[0] === 'batch') {
       const B = App.S.forms.batchPrint;
       if (!B || !B.rows || !B.rows.length) {

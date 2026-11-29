@@ -893,7 +893,8 @@ label.radio input, label.check input { width: 18px; height: 18px; flex: none; }
 .btn-count { display: inline-grid; place-items: center; min-width: 24px; height: 24px; padding: 0 7px; margin-left: 8px; border-radius: 999px; background: #b42318; color: #fff; font-size: .8rem; font-weight: 700; }
 
 /* ---------- 1.12.0 — รอบการเบิก · ขอเบิกวัสดุเร่งด่วน · จัดบรรทัดข้อความไทย ---------- */
-.nw, .mhead b .nw, .brand .nw, .nav a .nw { display: inline !important; white-space: nowrap !important; font-size: inherit !important; opacity: 1 !important; margin: 0 !important; padding: 0 !important; background: none !important; width: auto !important; height: auto !important; border-radius: 0 !important; color: inherit; }
+/* 1.14.0: จำกัดเฉพาะ span/small — td.nw ในแบบพิมพ์ต้องคงเป็นเซลล์ตาราง */
+span.nw, small.nw, .mhead b .nw, .brand .nw, .nav a .nw { display: inline !important; white-space: nowrap !important; font-size: inherit !important; opacity: 1 !important; margin: 0 !important; padding: 0 !important; background: none !important; width: auto !important; height: auto !important; border-radius: 0 !important; color: inherit; }
 .rw-banner > div { min-width: 0; }
 .rw-banner .rw-line { display: block; margin-top: 2px; }
 .rw-how { margin-top: 6px; font-size: .86rem; }

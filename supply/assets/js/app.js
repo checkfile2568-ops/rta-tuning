@@ -78,12 +78,12 @@ const App = (function () {
         .concat(u.role === 'SUPPLY_HEAD' ? [['approve', 'อนุมัติเบิกจ่ายวัสดุ', 'check', c.approvals]] : [])
         .concat([['-', 'งานของฉัน']]).concat(mine)
         .concat([['-', 'ข้อมูล'], ['rounds', 'รอบการเบิก', 'clock'], ['suppliers', 'ผู้จำหน่าย', 'store'], ['opening', 'ยอดยกมา', 'upload'],
-          ['reconcile', 'กระทบยอด', 'scale'], ['audit', 'ประวัติการใช้งาน', 'log']]);
+          ['reconcile', 'กระทบยอด', 'scale']].concat(u.role === 'SUPPLY_HEAD' ? [['yearend', 'ปิดปีงบประมาณ', 'check']] : []).concat([['audit', 'ประวัติการใช้งาน', 'log']]));
     }
     if (u.role === 'ADMIN') {
       return [['home', 'ภาพรวม', 'home'], ['dash', 'สถิติ/ประวัติ', 'chart'], ['users', 'ผู้ใช้และสิทธิ์', 'users'],
         ['depts', 'ส่วนงาน', 'building'], ['master', 'หมวด/หน่วย/วันหยุด', 'tag'], ['settings', 'ตั้งค่าระบบ', 'gear'], ['rounds', 'รอบการเบิก', 'clock'],
-        ['backup', 'สำรองข้อมูล', 'db'], ['reconcile', 'กระทบยอด/ตรวจซ่อม', 'wrench', c.repairs], ['audit', 'Audit log', 'log'],
+        ['backup', 'สำรองข้อมูล', 'db'], ['reconcile', 'กระทบยอด/ตรวจซ่อม', 'wrench', c.repairs], ['yearend', 'ปิดปีงบประมาณ', 'check'], ['audit', 'Audit log', 'log'],
         ['-', 'คลัง'], ['stock', 'คลังวัสดุ (ดู)', 'box'], ['monthly', 'รายงานประจำเดือน', 'doc', c.monthly], ['opening', 'ยอดยกมา', 'upload'],
         ['-', 'งานของฉัน']].concat(mine);
     }
