@@ -15,7 +15,7 @@ function ui(){
  $('pinConfirmWrap').hidden=!creating;submit.textContent=creating?'สร้างรหัสและเข้าคลัง':'เข้าสู่คลังเพลง';modeButton.hidden=false;modeButton.textContent=creating?'มีรหัสแล้ว · เข้าสู่ระบบ':'สร้างรหัสใหม่ · เริ่มคลังว่าง';
  $('pinPrivacyNote').textContent='สิทธิ์ใช้งานทั่วไปจำกัด 6 เครื่อง · คลังเพลงส่วนตัวแยกตามรหัส'+(legacyRecord&&!legacyOwner()?' · มีคลังเดิมบนเครื่องนี้ ให้กรอก PIN เดิมเพื่อย้ายเพลง':'');
 }
-function setLocked(){clearTimeout(timer);lastAutoRefresh=0;creating=false;session=null;revision=0;dirty=0;saved=0;conflict=false;app.clear();code.value='';confirm.value='';screen.hidden=false;document.documentElement.classList.add('pin-locked');$('outBtn').hidden=true;$('profileReload').hidden=true;$('profileRelease').hidden=true;$('legacyRecover').hidden=true;status('กรุณาเข้าสู่ระบบด้วยรหัสส่วนตัว');ui()}
+function setLocked(){clearTimeout(timer);lastAutoRefresh=0;creating=false;session=null;revision=0;dirty=0;saved=0;conflict=false;app.clear();code.value='';confirm.value='';screen.hidden=false;document.documentElement.classList.add('pin-locked');window.MusicEntry?.lock();$('outBtn').hidden=true;$('profileReload').hidden=true;$('profileRelease').hidden=true;$('legacyRecover').hidden=true;status('กรุณาเข้าสู่ระบบด้วยรหัสส่วนตัว');ui()}
 async function deriveLegacy(pin,salt,usage='bits'){
  const material=await crypto.subtle.importKey('raw',new TextEncoder().encode(pin),'PBKDF2',false,usage==='bits'?['deriveBits']:['deriveKey']);
  const algorithm={name:'PBKDF2',hash:'SHA-256',salt,iterations:250000};
@@ -86,7 +86,10 @@ async function flush(){
 window.musicAccountSave=markDirty;
 window.musicAccountFlush=flush;
 submit.onclick=async()=>{
- if(submit.disabled)return;if(window.MusicBrowser){await window.MusicBrowser.ready;if(submit.disabled)return;if(!window.MusicBrowser.isAllowed()){message.textContent='กรุณาเปิดระบบด้วย Brave';return}}const pin=code.value;if(!/^\d{6}$/.test(pin)){message.textContent='กรุณากรอกรหัส 6 หลัก';return}if(creating&&pin!==confirm.value){message.textContent='รหัสทั้งสองช่องไม่ตรงกัน';return}
+ if(submit.disabled)return;const pin=code.value;if(!/^\d{6}$/.test(pin)){message.textContent='กรุณากรอกรหัส 6 หลัก';return}if(creating&&pin!==confirm.value){message.textContent='รหัสทั้งสองช่องไม่ตรงกัน';return}
+ // One fullscreen request during the verified Brave click; never treat fullscreen as authentication.
+ if(!window.MusicBrowser||window.MusicBrowser.isAllowed())window.MusicShell?.enterFullscreen();
+ if(window.MusicBrowser){await window.MusicBrowser.ready;if(submit.disabled)return;if(!window.MusicBrowser.isAllowed()){window.MusicBrowser.showGate();return}}
  submit.disabled=true;message.textContent='กำลังตรวจสอบรหัสและทะเบียนเครื่อง…';
  try{
   if(!device||!app)throw Error('โหลดระบบไม่ครบ กรุณารีเฟรชหน้า');
@@ -98,7 +101,7 @@ submit.onclick=async()=>{
   let migrated=false;
   if(legacy&&revision===0&&!library.data.songs.length&&!library.data.playlists.length)migrated=await migrateLegacy(pin,readLegacy());
   if(migrated){const fresh=await device.request('/api/library',{token:session.token});revision=fresh.revision;app.load(fresh.data)}else app.load(library.data);
-  dirty=0;saved=0;conflict=false;lastAutoRefresh=Date.now();code.value='';confirm.value='';screen.hidden=true;document.documentElement.classList.remove('pin-locked');$('outBtn').hidden=false;$('outBtn').textContent='ออก / เปลี่ยนรหัส';$('profileReload').hidden=false;$('profileRelease').hidden=false;message.textContent='';status((migrated?'ย้ายเพลงเดิมแล้ว · ':'')+'คลังส่วนตัว · '+quotaLabel());showRecover();
+  dirty=0;saved=0;conflict=false;lastAutoRefresh=Date.now();code.value='';confirm.value='';screen.hidden=true;document.documentElement.classList.remove('pin-locked');window.MusicEntry?.unlock();$('outBtn').hidden=false;$('outBtn').textContent='ออก / เปลี่ยนรหัส';$('profileReload').hidden=false;$('profileRelease').hidden=false;message.textContent='';status((migrated?'ย้ายเพลงเดิมแล้ว · ':'')+'คลังส่วนตัว · '+quotaLabel());showRecover();
  }catch(e){session=null;app.clear();message.textContent=e.message||'เข้าสู่ระบบไม่สำเร็จ';code.value='';confirm.value=''}finally{submit.disabled=false}
 };
 modeButton.onclick=()=>{creating=!creating;code.value='';confirm.value='';message.textContent='';ui()};
