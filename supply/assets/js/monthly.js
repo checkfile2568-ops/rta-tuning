@@ -54,7 +54,7 @@ const Monthly = (function () {
   /* ------------------------------------------------------------ แบบพิมพ์ A4 (TH Sarabun 17 pt) */
   function sheetHtml(rep, showVal, info) {
     const COLS = cols(rep), six = COLS.length === 6;
-    const cw = showVal ? (six ? 9.5 : 11) : (six ? 8.5 : 10);
+    const cw = showVal ? (six ? 10 : 11.5) : (six ? 9.5 : 10.5);         // 1.14.0 รวมรหัสไว้ในช่องรายการ ช่องรายการจึงกว้างขึ้น
     // มีมูลค่า: จำนวนและมูลค่าอยู่ในช่องเดียวกัน (จำนวนบรรทัดบน มูลค่าบรรทัดล่าง) ให้ชื่อวัสดุกว้างพอที่ขนาดตัวอักษร 17 pt
     const cell = function (x, k, bold) {
       const q = x[k + '_qty'], v = x[k + '_value'];
@@ -62,12 +62,12 @@ const Monthly = (function () {
       return '<td class="r nw">' + b(q ? U.n(q) : '-') + (showVal ? '<br><span class="v">' + b(v ? U.money(v) : '-') + '</span>' : '') + '</td>';
     };
     const rows = groups(rep.items).map(function (g) {
-      return '<tr class="grp"><td colspan="' + (4 + COLS.length) + '"><b>' + U.esc(g.cat) + '</b></td></tr>' + g.rows.map(function (x, i) {
-        return '<tr><td class="c">' + (i + 1) + '</td><td class="nw">' + U.esc(x.code) + '</td><td>' + U.esc(x.name) + '</td><td class="c">' + U.esc(x.unit_name) + '</td>' +
+      return '<tr class="grp"><td colspan="' + (3 + COLS.length) + '"><b>' + U.esc(g.cat) + '</b></td></tr>' + g.rows.map(function (x, i) {
+        return '<tr><td class="c">' + (i + 1) + '</td><td class="item">' + U.thWrap(x.name) + (x.code ? ' <span class="code">' + U.esc(x.code) + '</span>' : '') + '</td><td class="c nw">' + U.esc(x.unit_name) + '</td>' +
           COLS.map(function (c) { return cell(x, c[0], c[0] === 'close'); }).join('') + '</tr>';
       }).join('');
     }).join('');
-    const tot = showVal ? '<tr class="tot"><td colspan="4" class="r"><b>รวมมูลค่าทั้งสิ้น (บาท)</b></td>' + COLS.map(function (c) { return '<td class="r nw"><b>' + U.money(sum(rep.items, c[0] + '_value')) + '</b></td>'; }).join('') + '</tr>' : '';
+    const tot = showVal ? '<tr class="tot"><td colspan="3" class="r"><b>รวมมูลค่าทั้งสิ้น (บาท)</b></td>' + COLS.map(function (c) { return '<td class="r nw"><b>' + U.money(sum(rep.items, c[0] + '_value')) + '</b></td>'; }).join('') + '</tr>' : '';
     const draft = rep.status !== 'CONFIRMED';
     const who = signer(rep);
     const d = rep.confirmed_at || '';
@@ -77,8 +77,8 @@ const Monthly = (function () {
       '<img class="mr-seal" src="assets/img/court-seal.webp" alt="ตราศาลจังหวัดลพบุรี"><h1>รายงานวัสดุคงเหลือประจำเดือน ' + U.esc(rep.label) + '</h1><p class="org">' + U.esc(info.org_name || 'ศาลจังหวัดลพบุรี') + ' · ปีงบประมาณ ' + U.esc(rep.fy || '') + '</p>' +
       '<div class="meta"><span>เลขที่ ' + U.esc(rep.report_no || '') + ' · ช่วงข้อมูลทั้งเดือน ' + U.esc(rep.label) + '</span><span>' +
       (draft ? 'สถานะ: <b>ร่าง</b>' : 'สถานะ: <b>ยืนยันแล้ว</b> ' + U.thDateTime(rep.confirmed_at) + (rep.reopen_count ? ' (ฉบับแก้ไขครั้งที่ ' + rep.reopen_count + ')' : '')) + '</span></div>' +
-      '<table><thead><tr><th style="width:4%">ที่</th><th style="width:' + (showVal ? 8 : 9) + '%">รหัส</th><th>รายการ</th><th style="width:7%">หน่วย</th>' +
-      COLS.map(function (c) { return '<th style="width:' + cw + '%">' + c[1] + (showVal ? '<br><small>จำนวน / มูลค่า (บาท)</small>' : '<br><small>จำนวน</small>') + '</th>'; }).join('') +
+      '<table><thead><tr><th style="width:5%">ที่</th><th>รายการ <small class="code-h">(รหัส)</small></th><th style="width:8%"><span class="nw">หน่วย</span></th>' +
+      COLS.map(function (c) { return '<th style="width:' + cw + '%"><span class="nw">' + c[1] + '</span>' + (showVal ? '<br><small>จำนวน / มูลค่า</small>' : '<br><small>จำนวน</small>') + '</th>'; }).join('') +
       '</tr></thead><tbody>' + rows + tot + '</tbody></table>' +
       '<div class="sign one"><div>ลงชื่อ..................................................ผู้จัดทำ<br>(' + (who ? U.esc(who) : '..................................................') + ')' +
       '<small>เจ้าหน้าที่พัสดุ</small><small>วันที่ ' + (d ? U.thDate(d) : '...../...../.....') + '</small></div></div>' +
