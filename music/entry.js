@@ -13,7 +13,7 @@ function start(){
  const openBrave=document.createElement('button');openBrave.id='musicOpenBrave';openBrave.type='button';openBrave.textContent='เปิดคำแนะนำ Brave';openBrave.hidden=true;note.after(openBrave);
  openBrave.onclick=()=>MB?.showGate();
  if(MB){install.href=MB.installUrl;install.lastChild.textContent=' '+MB.installLabel;
-  MB.onChange(allowed=>{install.hidden=allowed;openBrave.hidden=allowed;note.classList.toggle('is-blocked',!allowed);note.textContent=allowed?'เปิดผ่าน Brave แล้ว · ใส่ PIN เพื่อเข้าคลังเพลง':'ระบบเข้าได้จาก Brave เท่านั้น · เปิดคำแนะนำเพื่อย้ายมาใช้งาน'})}
+  MB.onChange(allowed=>{install.hidden=allowed;openBrave.hidden=allowed;note.classList.remove('is-blocked');note.textContent=allowed?'พร้อมใช้งานบน Brave · ใส่ PIN เพื่อเข้าคลังเพลง':'ใส่ PIN เพื่อเข้าคลังเพลงได้ทันที · แนะนำ Brave สำหรับจอรถ'})}
  else note.textContent='เข้าสู่คลังเพลงส่วนตัวด้วยรหัสของคุณ';
  window.MusicEntry=Object.freeze({unlock(){welcome.hidden=true;root.classList.remove('music-welcome');document.body.append(pin)},lock(){actions.prepend(pin);welcome.hidden=false;root.classList.add('music-welcome')}});
 }

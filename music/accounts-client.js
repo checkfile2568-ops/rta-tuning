@@ -1,6 +1,6 @@
 (()=>{'use strict';
 const $=id=>document.getElementById(id),device=window.MusicDevice,app=window.musicProfileApp;
-const screen=$('pinScreen'),code=$('pinCode'),confirm=$('pinConfirm'),submit=$('pinSubmit'),message=$('pinMessage'),modeButton=$('pinReset');
+const screen=$('pinScreen'),code=$('pinCode'),confirm=$('pinConfirm'),submit=$('pinSubmit'),message=$('pinMessage'),modeButton=$('pinReset'),reveal=$('pinReveal');
 let creating=false,session=null,revision=0,dirty=0,saved=0,timer=null,saving=null,conflict=false,legacyRecord=null;
 let autoRefreshRunning=false,lastAutoRefresh=0;
 try{legacyRecord=JSON.parse(localStorage.getItem('my-music-pin-v1')||'null')}catch{}
@@ -13,9 +13,9 @@ function ui(){
  $('pinHeading').textContent=creating?'สร้างรหัสคลังใหม่':'เข้าสู่คลังเพลงส่วนตัว';
  $('pinDescription').textContent=creating?'รหัสใหม่เริ่มด้วยคลังว่าง แยกจากรหัสอื่น':'ใช้รหัส 6 หลักของคุณ เพื่อเปิดเฉพาะเพลงและ Playlist ของรหัสนี้';
  $('pinConfirmWrap').hidden=!creating;submit.textContent=creating?'สร้างรหัสและเข้าคลัง':'เข้าสู่คลังเพลง';modeButton.hidden=false;modeButton.textContent=creating?'มีรหัสแล้ว · เข้าสู่ระบบ':'สร้างรหัสใหม่ · เริ่มคลังว่าง';
- $('pinPrivacyNote').textContent='สิทธิ์ใช้งานทั่วไปจำกัด 6 เครื่อง · คลังเพลงส่วนตัวแยกตามรหัส'+(legacyRecord&&!legacyOwner()?' · มีคลังเดิมบนเครื่องนี้ ให้กรอก PIN เดิมเพื่อย้ายเพลง':'');
+ $('pinPrivacyNote').textContent='สิทธิ์ใช้งานทั่วไปจำกัด 10 เครื่อง · คลังเพลงส่วนตัวแยกตามรหัส'+(legacyRecord&&!legacyOwner()?' · มีคลังเดิมบนเครื่องนี้ ให้กรอก PIN เดิมเพื่อย้ายเพลง':'');
 }
-function setLocked(){clearTimeout(timer);lastAutoRefresh=0;creating=false;session=null;revision=0;dirty=0;saved=0;conflict=false;app.clear();code.value='';confirm.value='';screen.hidden=false;document.documentElement.classList.add('pin-locked');window.MusicEntry?.lock();$('outBtn').hidden=true;$('profileReload').hidden=true;$('profileRelease').hidden=true;$('legacyRecover').hidden=true;status('กรุณาเข้าสู่ระบบด้วยรหัสส่วนตัว');ui()}
+function setLocked(){clearTimeout(timer);lastAutoRefresh=0;creating=false;session=null;revision=0;dirty=0;saved=0;conflict=false;app.clear();code.value='';confirm.value='';code.type='password';reveal.setAttribute('aria-pressed','false');reveal.setAttribute('aria-label','แสดง PIN');reveal.title='แสดง PIN';screen.hidden=false;document.documentElement.classList.add('pin-locked');window.MusicEntry?.lock();$('outBtn').hidden=true;$('profileReload').hidden=true;$('profileRelease').hidden=true;$('legacyRecover').hidden=true;status('กรุณาเข้าสู่ระบบด้วยรหัสส่วนตัว');ui()}
 async function deriveLegacy(pin,salt,usage='bits'){
  const material=await crypto.subtle.importKey('raw',new TextEncoder().encode(pin),'PBKDF2',false,usage==='bits'?['deriveBits']:['deriveKey']);
  const algorithm={name:'PBKDF2',hash:'SHA-256',salt,iterations:250000};
@@ -86,10 +86,7 @@ async function flush(){
 window.musicAccountSave=markDirty;
 window.musicAccountFlush=flush;
 submit.onclick=async()=>{
- if(submit.disabled)return;const pin=code.value;if(!/^\d{6}$/.test(pin)){message.textContent='กรุณากรอกรหัส 6 หลัก';return}if(creating&&pin!==confirm.value){message.textContent='รหัสทั้งสองช่องไม่ตรงกัน';return}
- // One fullscreen request during the verified Brave click; never treat fullscreen as authentication.
- if(!window.MusicBrowser||window.MusicBrowser.isAllowed())window.MusicShell?.enterFullscreen();
- if(window.MusicBrowser){await window.MusicBrowser.ready;if(submit.disabled)return;if(!window.MusicBrowser.isAllowed()){window.MusicBrowser.showGate();return}}
+ if(submit.disabled)return;const pin=code.value;if(!/^\d{6}$/.test(pin)){message.textContent='กรุณากรอกรหัส 6 หลัก';code.focus();return}if(creating&&pin!==confirm.value){message.textContent='รหัสทั้งสองช่องไม่ตรงกัน';confirm.focus();return}
  submit.disabled=true;message.textContent='กำลังตรวจสอบรหัสและทะเบียนเครื่อง…';
  try{
   if(!device||!app)throw Error('โหลดระบบไม่ครบ กรุณารีเฟรชหน้า');
@@ -105,6 +102,8 @@ submit.onclick=async()=>{
  }catch(e){session=null;app.clear();message.textContent=e.message||'เข้าสู่ระบบไม่สำเร็จ';code.value='';confirm.value=''}finally{submit.disabled=false}
 };
 modeButton.onclick=()=>{creating=!creating;code.value='';confirm.value='';message.textContent='';ui()};
+reveal.onclick=()=>{const showing=code.type==='password';code.type=showing?'text':'password';reveal.setAttribute('aria-pressed',String(showing));reveal.setAttribute('aria-label',showing?'ซ่อน PIN':'แสดง PIN');reveal.title=showing?'ซ่อน PIN':'แสดง PIN';code.focus()};
+[code,confirm].forEach(el=>el.addEventListener('input',()=>{const digits=el.value.replace(/\D/g,'').slice(0,6);if(el.value!==digits)el.value=digits;if(message.textContent)message.textContent=''}));
 // Called by the welcome screen: 'login' = เข้าระบบ, 'create' = สร้างรหัสผ่าน.
 window.musicPinMode=mode=>{if(session)return;creating=mode==='create';code.value='';confirm.value='';message.textContent='';ui()};
 [code,confirm].forEach(el=>el.addEventListener('keydown',e=>{if(e.key==='Enter')submit.click()}));
