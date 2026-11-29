@@ -72,6 +72,9 @@ main{width:100%;min-width:0}
 
 /* Shuffle and repeat: crisp dark icons without emoji color tiles. */
 #musicPlayerPanel .controls #shuffle,#musicPlayerPanel .controls #repeat{display:flex;align-items:center;justify-content:center;background:#f3f6fa;color:#111c29;border:1px solid #d7e0e8;box-shadow:0 5px 12px #0002}
-#musicPlayerPanel .controls #shuffle svg,#musicPlayerPanel .controls #repeat svg{width:25px;height:25px;fill:none;stroke:currentColor;stroke-width:2.1;stroke-linecap:round;stroke-linejoin:round;flex:none}
+#musicPlayerPanel .controls #shuffle svg,#musicPlayerPanel .controls #repeat svg{width:23px;height:23px;fill:none;stroke:currentColor;stroke-width:2.1;stroke-linecap:round;stroke-linejoin:round;flex:none}
 #musicPlayerPanel .controls #shuffle.primary,#musicPlayerPanel .controls #repeat.primary{background:#e5f0fc;color:#111c29;border-color:#3982d6;box-shadow:inset 0 0 0 1px #3982d6,0 5px 12px #0002}
 #musicPlayerPanel .controls #shuffle:focus-visible,#musicPlayerPanel .controls #repeat:focus-visible{outline:3px solid #3982d6;outline-offset:2px}
+
+/* Pause control uses a warm yellow across screen sizes. */
+#musicPlayerPanel .controls #pauseSong{color:#241d0d;background:linear-gradient(145deg,#ffe384,#e9b82f);border:1px solid #d8a825;box-shadow:0 5px 12px #06112022}
