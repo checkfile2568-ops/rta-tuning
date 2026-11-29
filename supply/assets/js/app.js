@@ -78,12 +78,12 @@ const App = (function () {
         .concat(u.role === 'SUPPLY_HEAD' ? [['approve', 'อนุมัติเบิกจ่ายวัสดุ', 'check', c.approvals]] : [])
         .concat([['-', 'งานของฉัน']]).concat(mine)
         .concat([['-', 'ข้อมูล'], ['rounds', 'รอบการเบิก', 'clock'], ['suppliers', 'ผู้จำหน่าย', 'store'], ['opening', 'ยอดยกมา', 'upload'],
-          ['reconcile', 'กระทบยอด', 'scale'], ['audit', 'ประวัติการใช้งาน', 'log'], ['training', 'ทดลองใช้งาน', 'clip'], ['real-trial', 'รอบทดสอบฐานจริง', 'db']]);
+          ['reconcile', 'กระทบยอด', 'scale'], ['audit', 'ประวัติการใช้งาน', 'log']]);
     }
     if (u.role === 'ADMIN') {
       return [['home', 'ภาพรวม', 'home'], ['dash', 'สถิติ/ประวัติ', 'chart'], ['users', 'ผู้ใช้และสิทธิ์', 'users'],
         ['depts', 'ส่วนงาน', 'building'], ['master', 'หมวด/หน่วย/วันหยุด', 'tag'], ['settings', 'ตั้งค่าระบบ', 'gear'], ['rounds', 'รอบการเบิก', 'clock'],
-        ['training', 'ทดลองใช้งาน', 'clip'], ['real-trial', 'ทดสอบฐานจริง / ล้างยอด', 'db'], ['backup', 'สำรองข้อมูล', 'db'], ['reconcile', 'กระทบยอด/ตรวจซ่อม', 'wrench', c.repairs], ['audit', 'Audit log', 'log'],
+        ['backup', 'สำรองข้อมูล', 'db'], ['reconcile', 'กระทบยอด/ตรวจซ่อม', 'wrench', c.repairs], ['audit', 'Audit log', 'log'],
         ['-', 'คลัง'], ['stock', 'คลังวัสดุ (ดู)', 'box'], ['monthly', 'รายงานประจำเดือน', 'doc', c.monthly], ['opening', 'ยอดยกมา', 'upload'],
         ['-', 'งานของฉัน']].concat(mine);
     }
@@ -553,7 +553,7 @@ const Login = (function () {
       const r = await API.call('login', { code: acct.code, pin: p });
       API.setToken(r.token);
       Store.ls.set('last_acct', { code: acct.code, name: r.user.name, dept: r.user.dept_name || acct.dept });
-      if (r.mustChangePin) { busy = false; waiting(''); return newPin(); }
+      if (r.mustChangePin) { busy = false; waiting(''); return r.pinChangeAllowed ? setPin(p) : newPin(); }
       await pinResult(true);
       if (overlayFor) { busy = false; waiting(''); return finishOverlay(r.user); }
     } catch (e) {
@@ -569,7 +569,11 @@ const Login = (function () {
       }
       return;
     }
-    /* PIN ถูกต้องแล้ว — ถ้าโหลดหน้าแรกไม่สำเร็จ แสดงเป็นปัญหาการโหลด ไม่ใช่ PIN ผิด */
+    return enter();
+  }
+  /* PIN ถูกต้องแล้ว — ถ้าโหลดหน้าแรกไม่สำเร็จ แสดงเป็นปัญหาการโหลด ไม่ใช่ PIN ผิด */
+  async function enter() {
+    busy = true;
     waiting('กำลังโหลดข้อมูล');
     try {
       const results = await Promise.all([API.call('me'), API.call('catalog').catch(function () { return null; })]);
@@ -581,6 +585,37 @@ const Login = (function () {
         '<button class="btn primary block lg" id="retry">ลองโหลดอีกครั้ง</button>');
       $('#retry').onclick = function () { App.reload(); };
     } finally { busy = false; waiting(''); }
+  }
+  /** 1.13.0 บัญชีในระบบนี้: ผู้ดูแลตั้ง PIN ชั่วคราวให้ → ผู้ใช้ตั้ง PIN ใหม่ 4 หลักของตนเอง (ห้ามซ้ำ PIN ชั่วคราว) */
+  function setPin(tempPin) {
+    const pinBox = function (name, label) {
+      return '<label class="field"><span>' + label + '</span><input class="input" name="' + name + '" type="password" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" autocomplete="new-password" required></label>';
+    };
+    const html = '<h2>ตั้ง PIN ใหม่</h2><div class="notice warn"><div>ผู้ดูแลระบบตั้ง PIN ชั่วคราวให้ กรุณาตั้ง PIN ใหม่ 4 หลักของท่านก่อนเริ่มใช้งาน (ต้องไม่ซ้ำกับ PIN ชั่วคราว)</div></div>' +
+      '<form id="np">' + pinBox('p1', 'PIN ใหม่ 4 หลัก') + pinBox('p2', 'ยืนยัน PIN ใหม่') +
+      '<p class="err" id="np-err"></p><button class="btn primary block lg">บันทึก PIN ใหม่</button>' +
+      '<button type="button" class="btn block" style="margin-top:8px" onclick="location.reload()">กลับ</button></form>';
+    const target = overlayFor ? $('#reauth .box') : null;
+    if (target) target.innerHTML = html; else ROOT().innerHTML = frame(html);
+    const f = $('#np'), er = $('#np-err');
+    f.querySelector('[name=p1]').focus();
+    f.onsubmit = async function (e) {
+      e.preventDefault();
+      if (busy) return;
+      const p1 = f.p1.value, p2 = f.p2.value;
+      if (!/^\d{4}$/.test(p1)) { er.textContent = 'PIN ต้องเป็นตัวเลข 4 หลัก'; return; }
+      if (p1 !== p2) { er.textContent = 'PIN ใหม่ทั้งสองช่องไม่ตรงกัน'; return; }
+      if (p1 === tempPin) { er.textContent = 'PIN ใหม่ต้องไม่ซ้ำกับ PIN ชั่วคราว'; return; }
+      busy = true; er.textContent = '';
+      try {
+        const r = await API.call('changePin', { old_pin: tempPin, new_pin: p1 });
+        API.setToken(r.token);
+        busy = false;
+        U.toast('ตั้ง PIN ใหม่แล้ว', 'ok');
+        if (overlayFor) return finishOverlay(r.user);
+        return enter();
+      } catch (x) { busy = false; er.textContent = x.message; }
+    };
   }
   /** บัญชีที่ต้องเปลี่ยน PIN — ระบบนี้อ่านบัญชีกลาง (PrintHub) อย่างเดียว จึงให้ไปตั้งที่หน้าตั้ง PIN (ไม่แสดงชื่อระบบอื่น) */
   function newPin() {

@@ -677,12 +677,33 @@ App.view('profile', {
       '<div><span class="muted small">สิทธิ์</span><br><b>' + U.roleHtml(App.ROLE_TH[u.role]) + '</b></div></div>' +
       '<form id="pf" style="margin-top:14px"><label class="field"><span>ตำแหน่ง (พิมพ์บนใบเบิก)</span><input class="input" name="position" list="pl" value="' + U.esc(u.position || '') + '"><datalist id="pl">' +
       positions.map(function (p) { return '<option value="' + U.esc(p) + '">'; }).join('') + '</datalist></label><button class="btn primary">บันทึกตำแหน่ง</button></form></div>' +
+      (App.S.cfg.accounts_source === 'LOCAL' ?                        // 1.13.0 เปลี่ยน PIN ในระบบนี้
+        '<div class="card"><h3>PIN</h3><p>เปลี่ยน PIN 4 หลักของท่านได้ที่นี่ · ลืม PIN ติดต่อผู้ดูแลระบบ</p>' +
+        '<form id="cp"><div class="grid3">' + ['old_pin|PIN ปัจจุบัน', 'new_pin|PIN ใหม่', 'new_pin2|ยืนยัน PIN ใหม่'].map(function (x) {
+          x = x.split('|');
+          return '<label class="field"><span>' + x[1] + '</span><input class="input" name="' + x[0] + '" type="password" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" autocomplete="' + (x[0] === 'old_pin' ? 'current-password' : 'new-password') + '" required></label>';
+        }).join('') + '</div><p class="err" id="cp-err"></p><button class="btn">เปลี่ยน PIN</button></form></div>' :
       '<div class="card"><h3>PIN</h3><p>ระบบนี้ใช้บัญชีและ PIN เดียวกับบัญชีกลางของศาล — เปลี่ยน PIN ให้ทำที่หน้าตั้ง PIN แล้วใช้ PIN ใหม่เข้าระบบนี้ได้ทันที · ลืม PIN ติดต่อผู้ดูแลระบบ</p>' +
-      (window.APP_CONFIG && APP_CONFIG.PIN_URL ? '<a class="btn" href="' + U.esc(APP_CONFIG.PIN_URL) + '" target="_blank" rel="noopener">เปิดหน้าตั้ง PIN</a>' : '') + '</div>' +
+      (window.APP_CONFIG && APP_CONFIG.PIN_URL ? '<a class="btn" href="' + U.esc(APP_CONFIG.PIN_URL) + '" target="_blank" rel="noopener">เปิดหน้าตั้ง PIN</a>' : '') + '</div>') +
       '<button class="btn danger" id="lo">' + ICON('logout') + 'ออกจากระบบ</button>';
     U.$('#pf').onsubmit = async function (e) {
       e.preventDefault();
       try { const r = await API.write('saveProfile', { position: this.position.value }); App.S.user = r.user; U.toast('บันทึกแล้ว', 'ok'); } catch (er) { U.toast(er.message, 'err'); }
+    };
+    const cp = U.$('#cp');
+    if (cp) cp.onsubmit = async function (e) {
+      e.preventDefault();
+      const er = U.$('#cp-err'), o = this.old_pin.value, n = this.new_pin.value;
+      er.textContent = '';
+      if (!/^\d{4}$/.test(o) || !/^\d{4}$/.test(n)) { er.textContent = 'PIN ต้องเป็นตัวเลข 4 หลัก'; return; }
+      if (n !== this.new_pin2.value) { er.textContent = 'PIN ใหม่ทั้งสองช่องไม่ตรงกัน'; return; }
+      if (n === o) { er.textContent = 'PIN ใหม่ต้องไม่ซ้ำกับ PIN ปัจจุบัน'; return; }
+      try {
+        const r = await API.call('changePin', { old_pin: o, new_pin: n });
+        API.setToken(r.token);
+        this.reset();
+        U.toast('เปลี่ยน PIN แล้ว', 'ok');
+      } catch (x) { er.textContent = x.message; }
     };
     U.$('#lo').onclick = function () { App.logout(); };
   }
