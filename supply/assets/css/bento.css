@@ -210,3 +210,8 @@
 }
 @media (min-width: 480px) and (max-width: 760px) { .period-art { font-size: 12px; } }
 @media (prefers-reduced-motion: reduce) { .ps-tilt { transition: none; transform: none; } }
+/* 1.13.0 เมนูผู้ดูแลเหลือ 4 การ์ด (ไม่มีเมนูทดสอบ) — จัด 2 คอลัมน์เต็มแถวทุกขนาดที่เกิน 480px */
+@container (min-width: 480px) {
+  .bento-admin-menu { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .bento-admin-menu > a[href] { grid-column: auto; }
+}
