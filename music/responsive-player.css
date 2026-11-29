@@ -43,6 +43,20 @@ main{width:100%;min-width:0}
 #list .song .song-play-main small{font-size:12px}
 #list .song .song-play-main:hover{background:var(--t-pane,#ffffff10)}
 
+/* Compact YouTube-like transport rows with stable touch targets on phones. */
+@media(max-width:600px){
+ #musicPlayerPanel .controls{grid-template-columns:repeat(6,minmax(0,1fr));gap:6px}
+ #musicPlayerPanel .controls>button{min-width:0;min-height:46px;max-width:100%;font-size:clamp(11px,3vw,14px);padding:8px 3px;line-height:1.2}
+ #musicPlayerPanel #prev{grid-column:1}
+ #musicPlayerPanel #play{grid-column:2 / span 2}
+ #musicPlayerPanel #pauseSong{grid-column:4}
+ #musicPlayerPanel #stopSong{grid-column:5}
+ #musicPlayerPanel #next{grid-column:6}
+ #musicPlayerPanel #shuffle{grid-column:1 / span 2}
+ #musicPlayerPanel #repeat{grid-column:3 / span 2}
+ #musicPlayerPanel #yt{grid-column:5 / span 2}
+}
+
 /* Final controls and scroll audit; loaded after app-shell.css. */
 #musicHeader .shell-secondary{flex-wrap:wrap;justify-content:space-between}
 #musicHeader .shell-secondary #status{flex:1 1 150px;min-width:0;white-space:normal;overflow-wrap:anywhere;overflow:visible;text-overflow:clip;max-width:none}
