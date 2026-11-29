@@ -94,3 +94,17 @@
 .sheet.ye-count .ye-note { margin: 6pt 0 0; }
 .sheet.ye-count td { height: 1.7em; }
 .sheet.ye-count .sign { margin-top: 26pt; }
+/* 1.14.0 รหัสวัสดุอยู่ท้ายชื่อในช่องรายการ (ตัวเล็ก สีจาง) · หัวคอลัมน์ไม่ตัดบรรทัด */
+.sheet td.item { word-break: normal; overflow-wrap: break-word; }
+.sheet td.item .code { font-size: 12.5pt; color: #8a8a8a; white-space: nowrap; margin-left: 2pt; }
+.sheet th .code-h { font-size: 12pt; font-weight: 400; color: #777; }
+.sheet.mr th .nw, .sheet.mr td.nw { white-space: nowrap; }
+.sheet.mr .meta { flex-wrap: wrap; }
+.sheet.mr .meta span { white-space: nowrap; }
+@media print { .sheet td.item .code { -webkit-print-color-adjust: exact; print-color-adjust: exact; } }
+.sheet.mr th small.code-h { display: inline; }
+.sheet.mr table { table-layout: fixed; }
+.sheet td.item .w { white-space: nowrap; }
+.sheet.mr thead th span.nw { font-size: 13.5pt !important; }
+.sheet.mr thead th { padding-left: 2pt; padding-right: 2pt; }
+.sheet.mr td .v { font-size: 15pt; }

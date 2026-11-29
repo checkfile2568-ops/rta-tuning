@@ -28,6 +28,29 @@ const U = (function () {
     },
     fy: function (v) { const x = d(v) || new Date(); return x.getFullYear() + 543 + (x.getMonth() >= 9 ? 1 : 0); },
     n: function (v) { return v === null || v === undefined || v === '' ? '—' : nf.format(Number(v)); },
+    /** 1.14.0 ชื่อวัสดุในแบบพิมพ์: ไม่ตัดบรรทัดหน้าตัวเลข (เบอร์ 10, A4 80) */
+    glueNum: function (t) { return U.esc(t).replace(/ (?=[0-9])/g, '&nbsp;'); },
+    /** 1.14.0 ตัดคำไทยในช่องตาราง: แบ่งคำด้วย Intl.Segmenter แล้วรวมคำสั้น (≤ 3 ตัวอักษร) กับคำถัดไป เช่น ลูก+ลื่น สี+แดง
+     *  แต่ละกลุ่มไม่ตัดกลางคำ · ตัดบรรทัดได้เฉพาะระหว่างกลุ่ม · ตัวเลขติดคำก่อนหน้า */
+    thWrap: function (t) {
+      t = String(t == null ? '' : t);
+      if (typeof Intl === 'undefined' || !Intl.Segmenter) return U.glueNum(t);
+      const thai = function (w) { return /[\u0E00-\u0E7F]/.test(w); };
+      const len = function (w) { return w.replace(/[\u0E31\u0E34-\u0E3A\u0E47-\u0E4E]/g, '').length; };
+      let tk = Array.from(new Intl.Segmenter('th', { granularity: 'word' }).segment(t), function (x) { return /^\s+$/.test(x.segment) ? ' ' : x.segment; });
+      // รวมคำไทยสั้น (≤ 3 ตัวอักษร) กับคำไทยที่ติดกันถัดไป · วงเล็บเปิดติดคำหลัง · วงเล็บปิด/จุลภาคติดคำก่อน
+      for (let i = 0; i < tk.length - 1;) {
+        const a = tk[i], b = tk[i + 1];
+        if (a !== ' ' && b !== ' ' && ((thai(a) && thai(b) && len(a) <= 3) || /^[(\[]$/.test(a) || /^[)\].,]/.test(b))) { tk.splice(i, 2, a + b); }
+        else i++;
+      }
+      // ตัวเลขหรือวงเล็บหลังช่องว่าง ติดกับคำก่อนหน้า (เบอร์ 10 · ดำ (รุ่น…))
+      for (let i = 1; i < tk.length - 1;) {
+        if (tk[i] === ' ' && tk[i - 1] !== ' ' && /^[0-9(]/.test(tk[i + 1])) tk.splice(i - 1, 3, tk[i - 1] + '\u00a0' + tk[i + 1]);
+        else i++;
+      }
+      return tk.map(function (w) { return w === ' ' ? ' ' : '<span class="w">' + U.esc(w).replace(/\u00a0/g, '&nbsp;') + '</span>'; }).join('\u200b');
+    },
     money: function (v) { return v === null || v === undefined || v === '' ? '—' : mf.format(Number(v)); },
     nameHtml: function (user) {
       user = user || {};

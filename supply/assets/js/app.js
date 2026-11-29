@@ -78,7 +78,7 @@ const App = (function () {
         .concat(u.role === 'SUPPLY_HEAD' ? [['approve', 'อนุมัติเบิกจ่ายวัสดุ', 'check', c.approvals]] : [])
         .concat([['-', 'งานของฉัน']]).concat(mine)
         .concat([['-', 'ข้อมูล'], ['rounds', 'รอบการเบิก', 'clock'], ['suppliers', 'ผู้จำหน่าย', 'store'], ['opening', 'ยอดยกมา', 'upload'],
-          ['reconcile', 'กระทบยอด', 'scale']].concat(u.role === 'SUPPLY_HEAD' ? [['yearend', 'ปิดปีงบประมาณ', 'check']] : []).concat([['audit', 'ประวัติการใช้งาน', 'log']]));
+          ['reconcile', 'กระทบยอด', 'scale']].concat([['yearend', 'ปิดปีงบประมาณ', 'check']]).concat([['audit', 'ประวัติการใช้งาน', 'log']]));
     }
     if (u.role === 'ADMIN') {
       return [['home', 'ภาพรวม', 'home'], ['dash', 'สถิติ/ประวัติ', 'chart'], ['users', 'ผู้ใช้และสิทธิ์', 'users'],

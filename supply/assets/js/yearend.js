@@ -1,7 +1,7 @@
 /* ระบบบริหารวัสดุสำนักงาน · yearend.js — ปิดปีงบประมาณ (1.14.0)
  *  หน้าเดียวรวมขั้นตอนปิดปีงบ: ใบเบิกค้าง → ปิดรับคำขอชั่วคราว → กระทบยอด → สำรองข้อมูล → รายงาน/สรุปปี → ตรวจนับโดยคณะกรรมการ
  *  + รายการวัสดุคงเหลือ ณ วันนี้ และใบตรวจนับ (A4 TH Sarabun 17 pt) · ใช้ API เดิมทั้งหมด ไม่เพิ่มคำสั่งฝั่งเซิร์ฟเวอร์
- *  เห็นได้: ผู้ดูแลระบบ และหัวหน้าเจ้าหน้าที่พัสดุ */
+ *  เห็นได้: ผู้ดูแลระบบ หัวหน้าเจ้าหน้าที่พัสดุ และเจ้าหน้าที่พัสดุ · ปิด/เปิดรับคำขอได้ทั้ง 3 บทบาท (API requestsPause) */
 'use strict';
 const YearEnd = (function () {
   const MONTHS = ['มกราคม', 'กุมภาพันธ์', 'มีนาคม', 'เมษายน', 'พฤษภาคม', 'มิถุนายน', 'กรกฎาคม', 'สิงหาคม', 'กันยายน', 'ตุลาคม', 'พฤศจิกายน', 'ธันวาคม'];
@@ -21,9 +21,9 @@ const YearEnd = (function () {
     });
     let no = 0;
     const rows = groups.map(function (g) {
-      return '<tr class="grp"><td colspan="8"><b>' + U.esc(g.cat || 'ไม่ระบุหมวด') + '</b></td></tr>' + g.rows.map(function (x) {
+      return '<tr class="grp"><td colspan="7"><b>' + U.esc(g.cat || 'ไม่ระบุหมวด') + '</b></td></tr>' + g.rows.map(function (x) {
         no++;
-        return '<tr><td class="c">' + no + '</td><td class="nw">' + U.esc(x.code) + '</td><td>' + U.esc(x.name) + '</td><td class="c">' + U.esc(x.unit_name) + '</td>' +
+        return '<tr><td class="c">' + no + '</td><td class="item">' + U.thWrap(x.name) + (x.code ? ' <span class="code">' + U.esc(x.code) + '</span>' : '') + '</td><td class="c nw">' + U.esc(x.unit_name) + '</td>' +
           '<td class="r nw">' + U.n(x.qty) + '</td><td></td><td></td><td></td></tr>';
       }).join('');
     }).join('');
@@ -32,9 +32,9 @@ const YearEnd = (function () {
       '<img class="mr-seal" src="assets/img/court-seal.webp" alt="ตราศาลจังหวัดลพบุรี"><h1>ใบตรวจนับวัสดุคงเหลือ ประจำปีงบประมาณ ' + P.fy + '</h1>' +
       '<p class="org">' + U.esc(P.org || 'ศาลจังหวัดลพบุรี') + ' · งวด ' + U.esc(range(P.fy).label) + '</p>' +
       '<div class="meta"><span>' + U.esc(P.source) + '</span><span>วันที่ตรวจนับ ...../...../.....</span></div>' +
-      '<table><thead><tr><th style="width:5%">ที่</th><th style="width:10%">รหัส</th><th>รายการ</th><th style="width:8%">หน่วย</th>' +
-      '<th style="width:11%">ตามบัญชี</th><th style="width:11%">นับได้จริง</th><th style="width:9%">ผลต่าง</th><th style="width:14%">หมายเหตุ<br><small>ชำรุด/เสื่อม/สูญ</small></th></tr></thead>' +
-      '<tbody>' + (rows || '<tr><td colspan="8" class="c">ไม่มีวัสดุ</td></tr>') + '</tbody></table>' +
+      '<table><thead><tr><th style="width:5%">ที่</th><th>รายการ <small class="code-h">(รหัส)</small></th><th style="width:8%"><span class="nw">หน่วย</span></th>' +
+      '<th style="width:11%"><span class="nw">ตามบัญชี</span></th><th style="width:12%"><span class="nw">นับได้จริง</span></th><th style="width:9%"><span class="nw">ผลต่าง</span></th><th style="width:15%"><span class="nw">หมายเหตุ</span><br><small>ชำรุด/เสื่อม/สูญ</small></th></tr></thead>' +
+      '<tbody>' + (rows || '<tr><td colspan="7" class="c">ไม่มีวัสดุ</td></tr>') + '</tbody></table>' +
       '<p class="ye-note">คณะกรรมการตรวจสอบพัสดุตรวจนับแล้ว ผลเป็นไปตามรายการข้างต้น</p>' +
       '<div class="sign">' + sign('ประธานกรรมการ') + sign('กรรมการ') + sign('กรรมการ') + '</div>' +
       '<div class="foot"><span>พิมพ์จาก' + U.esc(U.APP_NAME) + ' ' + U.thDateTime(new Date()) + '</span><span>' + U.n(no) + ' รายการ</span></div></div>';
@@ -43,7 +43,7 @@ const YearEnd = (function () {
 })();
 
 App.view('yearend', {
-  title: 'ปิดปีงบประมาณ', roles: ['ADMIN', 'SUPPLY_HEAD'],
+  title: 'ปิดปีงบประมาณ', roles: ['ADMIN', 'SUPPLY_HEAD', 'OFFICER'],
   render: async function (el) {
     const S = App.S;
     const admin = S.user.role === 'ADMIN';
@@ -110,15 +110,17 @@ App.view('yearend', {
     step(2, { title: 'ปิดรับคำขอชั่วคราว', optional: true, state: paused ? 'warn' : '', chip: paused ? 'ปิดรับคำขออยู่' : 'เปิดรับตามปกติ',
       desc: paused ? 'ผู้ขอเบิกยื่นคำขอใหม่ไม่ได้ขณะนี้ — <b>เมื่อตรวจนับเสร็จ อย่าลืมเปิดรับคำขอปีใหม่</b>' :
         'ใช้ในวันท้าย ๆ ของเดือนกันยายน หรือระหว่างตรวจนับ เพื่อไม่ให้มีใบเบิกใหม่เข้ามาระหว่างสรุปยอด',
-      acts: admin ? '<button class="btn ' + (paused ? 'primary' : '') + '" id="ye-pause">' + (paused ? ICON('check') + 'เปิดรับคำขอตามปกติ' : ICON('clock') + 'ปิดรับคำขอชั่วคราว') + '</button>'
-        : '<span class="small muted">ผู้ดูแลระบบเป็นผู้เปิด/ปิดรับคำขอ</span>',
+      acts: '<button class="btn ' + (paused ? 'primary' : '') + '" id="ye-pause">' + (paused ? ICON('check') + 'เปิดรับคำขอตามปกติ' : ICON('clock') + 'ปิดรับคำขอชั่วคราว') + '</button>',
       bind: function (li) {
         const b = li.querySelector('#ye-pause'); if (!b) return;
         b.onclick = async function () {
           const to = !paused;
           if (!(await U.confirm(to ? 'ปิดรับคำขอชั่วคราว' : 'เปิดรับคำขอ', to ? 'ผู้ขอเบิกจะยื่นคำขอใหม่ไม่ได้จนกว่าจะเปิดอีกครั้ง · ใบที่ยื่นไว้แล้วยังดำเนินการต่อได้' : 'ผู้ขอเบิกยื่นคำขอได้ตามปกติ', 'ยืนยัน', to))) return;
-          try { await API.write('saveConfig', { values: { requests_paused: to } }); U.toast(to ? 'ปิดรับคำขอชั่วคราวแล้ว' : 'เปิดรับคำขอแล้ว', 'ok'); await App.refreshMe(); App.render(); }
-          catch (er) { U.toast(er.message, 'err', 6000); }
+          try {
+            try { await API.write('requestsPause', { paused: to }); }
+            catch (x) { if (x.code === 'UNKNOWN_ACTION' && admin) await API.write('saveConfig', { values: { requests_paused: to } }); else throw x; }   // API รุ่นก่อน 1.10.0
+            U.toast(to ? 'ปิดรับคำขอชั่วคราวแล้ว' : 'เปิดรับคำขอแล้ว', 'ok'); await App.refreshMe(); App.render();
+          } catch (er) { U.toast(er.message, 'err', 6000); }
         };
       } });
 
@@ -188,7 +190,7 @@ App.view('yearend', {
 
     step(6, { title: 'คณะกรรมการตรวจนับ (เริ่มวันทำการแรกของ ต.ค.)', state: '',
       desc: 'คณะกรรมการ (ไม่ใช่เจ้าหน้าที่พัสดุ) ตรวจการรับ–จ่ายทั้งปีและนับวัสดุคงเหลือ ณ 30 ก.ย. ด้วยใบตรวจนับ แล้วรายงานผลภายใน 30 วันทำการ · ถ้านับไม่ตรง ให้บันทึกที่ "ตรวจนับ/ปรับยอด" พร้อมเหตุผล "ผลตรวจนับ ณ 30 ก.ย."',
-      acts: '<button class="btn primary" id="ye-pr2">' + ICON('print') + 'พิมพ์ใบตรวจนับ</button>' + (S.user.role === 'SUPPLY_HEAD' ? '<a class="btn ghost" href="#/count">' + ICON('clip') + 'ตรวจนับ/ปรับยอด</a>' : ''),
+      acts: '<button class="btn primary" id="ye-pr2">' + ICON('print') + 'พิมพ์ใบตรวจนับ</button>' + (!admin ? '<a class="btn ghost" href="#/count">' + ICON('clip') + 'ตรวจนับ/ปรับยอด</a>' : ''),
       bind: function (li) { li.querySelector('#ye-pr2').onclick = printCount; } });
 
     /* ---------- วัสดุคงเหลือ ---------- */
