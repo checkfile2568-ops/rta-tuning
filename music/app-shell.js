@@ -22,7 +22,6 @@ function setup(){
  function sync(){const full=!!currentFullscreen();fullscreen.textContent=full?'⊡':'⛶';fullscreen.setAttribute('aria-label',full?'ออกจากเต็มจอ':'เปิดเต็มจอ');fullscreen.title=full?'ออกจากเต็มจอ':'เปิดเต็มจอ';fullscreen.setAttribute('aria-pressed',String(full))}
  fullscreen.onclick=()=>{if(!currentFullscreen()){enterFullscreen();return}const exit=document.exitFullscreen||document.webkitExitFullscreen;try{Promise.resolve(exit?.call(document)).catch(()=>notice('ออกจากเต็มจอด้วยปุ่มย้อนกลับหรือ Esc ได้'))}catch{notice('ออกจากเต็มจอด้วยปุ่มย้อนกลับหรือ Esc ได้')}};
  document.addEventListener('fullscreenchange',sync);document.addEventListener('webkitfullscreenchange',sync);sync();
- document.getElementById('pinSubmit').addEventListener('click',()=>{if(!document.getElementById('pinSubmit').disabled)enterFullscreen()},{capture:true});
  document.addEventListener('click',e=>{if(!more.contains(e.target))more.open=false});
  panel.addEventListener('click',e=>{if(e.target.closest('button'))more.open=false});
  document.addEventListener('scroll',e=>{if(more.open&&!more.contains(e.target))more.open=false},{capture:true,passive:true});

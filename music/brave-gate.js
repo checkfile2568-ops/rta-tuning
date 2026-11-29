@@ -33,7 +33,7 @@ function build(){
  $('braveInstall').href=store;$('braveInstall').textContent=storeLabel;if(!launch)$('braveInstall').classList.add('brave-primary');
  $('braveDefault').textContent=ios?'ไปที่การตั้งค่า iPhone → แอป → แอปเริ่มต้น → แอปเบราว์เซอร์ → Brave (บางรุ่นอยู่ใน การตั้งค่า → Brave → แอปเบราว์เซอร์เริ่มต้น)':android?'ไปที่การตั้งค่าเครื่อง → แอป → แอปเริ่มต้น → แอปเบราว์เซอร์ → Brave':'Windows: การตั้งค่า → แอป → แอปเริ่มต้น → Brave → ตั้งเป็นค่าเริ่มต้น · Mac: การตั้งค่าระบบ → เดสก์ท็อปและ Dock → เว็บเบราว์เซอร์เริ่มต้น → Brave';
  try{$('braveLegacy').hidden=!localStorage.getItem('my-music-pin-v1')||!!localStorage.getItem('music-legacy-owner-account-v1');$('braveReleaseBox').hidden=!localStorage.getItem('music-device-token-v1')}catch{}
- $('braveBack').onclick=hideGate;
+ $('braveBack').textContent='← กลับหน้า PIN';$('braveBack').setAttribute('aria-label','กลับหน้า PIN');$('braveBack').onclick=hideGate;
  panel.addEventListener('keydown',e=>{if(e.key==='Escape'){e.preventDefault();hideGate()}});
  $('braveRetry').onclick=async()=>{say('กำลังตรวจสอบเบราว์เซอร์…');await check(true);if(allowed){hideGate()}else say('ยังไม่ใช่ Brave · '+(launch?'กด “เปิดด้วย Brave”':'เปิดลิงก์นี้ในโปรแกรม Brave'))};
  $('braveCopy').onclick=async()=>{try{await navigator.clipboard.writeText(target);say('คัดลอกแล้ว · เปิด Brave แล้ววางลิงก์ในช่องที่อยู่')}catch{const input=$('braveLink');input.hidden=false;input.value=target;input.focus();input.select();say('กดค้างที่ลิงก์แล้วเลือกคัดลอก จากนั้นนำไปเปิดใน Brave')}};
