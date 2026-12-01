@@ -397,8 +397,8 @@ const Login = (function () {
     acct = Store.ls.get('last_acct', null);
     pin = '';
     if (acct) return pinStep();
-    mountLogin('<h2 class="sr-only">เข้าสู่ระบบ</h2><label class="login-lead" for="q"><span class="nw">พิมพ์ชื่อหรือนามสกุลของคุณ</span> <span class="nw">แล้วแตะชื่อเพื่อใส่ PIN</span></label>' +
-      '<div class="search"><span>' + ICON('search') + '</span><input id="q" autocomplete="off" placeholder="เช่น สมชาย"></div>' +
+    mountLogin('<h2 class="sr-only">เข้าสู่ระบบ</h2><label class="login-lead" for="q"><span class="nw">พิมพ์ชื่อของคุณหรือชื่อส่วนงาน</span> <span class="nw">แล้วแตะรายชื่อเพื่อใส่ PIN</span></label>' +
+      '<div class="search"><span>' + ICON('search') + '</span><input id="q" autocomplete="off" placeholder="เช่น สมชาย หรือ ส่วนคลัง"></div>' +
       '<p class="err err-name" id="err" role="alert"></p><ul class="acct-list hide" id="res" aria-live="polite"></ul>' +
       '<div class="row end login-refresh hide" id="acct-refresh-row"><button type="button" class="link-refresh" id="acct-refresh">' + ICON('refresh') + 'ค้นหาใหม่</button></div>' +
       '<p class="clay-help">ไม่พบชื่อ หรือยังไม่ได้ตั้ง PIN ติดต่อผู้ดูแลระบบ</p>', 1);
