@@ -1,4 +1,4 @@
-<!doctype html><html lang="th"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><base href="https://checkfile2568-ops.github.io/rta-tuning/supply/"><title>ตัวอย่าง Load 3D · ระบบวัสดุ 1.18.2</title><style>/* ระบบเบิกวัสดุ · app.css — พื้นสว่าง โทนกรมท่า-ทอง อ่านง่าย ใช้ได้ทั้งมือถือแนวตั้ง/แนวนอน แท็บเล็ต และคอมพิวเตอร์ */
+<!doctype html><html lang="th"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><base href="https://checkfile2568-ops.github.io/rta-tuning/supply/"><title>ตัวอย่าง Load 3D · ระบบวัสดุ 1.18.3</title><style>/* ระบบเบิกวัสดุ · app.css — พื้นสว่าง โทนกรมท่า-ทอง อ่านง่าย ใช้ได้ทั้งมือถือแนวตั้ง/แนวนอน แท็บเล็ต และคอมพิวเตอร์ */
 
 /* ---------- ฟอนต์ (ฝังใน repo — Noto Sans Thai สำหรับหน้าจอ, OFL) ---------- */
 @font-face { font-family: 'NotoThai'; font-weight: 400; font-display: swap; src: url(https://checkfile2568-ops.github.io/rta-tuning/supply/assets/fonts/noto-sans-thai-thai-400-normal.woff2) format('woff2'); unicode-range: U+02D7, U+0303, U+0331, U+0E01-0E5B, U+200C-200D, U+25CC; }
@@ -1307,8 +1307,8 @@ span.nw, small.nw, .mhead b .nw, .brand .nw, .nav a .nw { display: inline !impor
 @container (min-width: 720px) { .ye-kpis { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
 .ye-kpis .kpi b { white-space: nowrap; font-size: clamp(1.25rem, 5.4cqi, 2rem); }
 
-.demo-note{padding:10px 16px;background:#fff3cf;color:#173b66;text-align:center;font-size:14px;position:relative;z-index:13000}.demo-note b{font-weight:700}.demo-note button{margin:5px;font-size:13px;padding:5px 10px}</style></head><body><div class="demo-note"><b>ตัวอย่าง 1.18.2 · ข้อมูลจำลองทั้งหมด</b> — พิมพ์ชื่อ “ตัวอย่าง” แล้วเลือกชื่อ · PIN 2468 · ไม่เชื่อมฐานข้อมูลจริง<br><button class="btn sm" id="demo-load">ดูตัวโหลดหน้าเข้า</button><button class="btn sm" id="demo-menu">ดูตัวโหลดเมนู</button><button class="btn sm" id="demo-stop">ปิดตัวอย่างโหลด</button></div><div id="root"></div><script>
-window.APP_CONFIG={APP_NAME:'ระบบบริหารวัสดุสำนักงาน',VERSION:'1.18.2 · ตัวอย่าง'};
+.demo-note{padding:10px 16px;background:#fff3cf;color:#173b66;text-align:center;font-size:14px;position:relative;z-index:13000}.demo-note b{font-weight:700}.demo-note button{margin:5px;font-size:13px;padding:5px 10px}</style></head><body><div class="demo-note"><b>ตัวอย่าง 1.18.3 · ข้อมูลจำลองทั้งหมด</b> — พิมพ์ชื่อ “ตัวอย่าง” แล้วเลือกชื่อ · PIN 2468 · ไม่เชื่อมฐานข้อมูลจริง<br><button class="btn sm" id="demo-load">ดูตัวโหลดหน้าเข้า</button><button class="btn sm" id="demo-menu">ดูตัวโหลดเมนู</button><button class="btn sm" id="demo-stop">ปิดตัวอย่างโหลด</button></div><div id="root"></div><script>
+window.APP_CONFIG={APP_NAME:'ระบบบริหารวัสดุสำนักงาน',VERSION:'1.18.3 · ตัวอย่าง'};
 const demoStore=new Map();
 const Store={ls:{get:(k,d)=>demoStore.has(k)?demoStore.get(k):d,set:(k,v)=>{demoStore.set(k,v);return true},del:k=>demoStore.delete(k)},get:async()=>null,set:()=>{},clearCatalogs:()=>{},resume:{take:()=>false,mark:()=>{}}};
 const Outbox={load:()=>{},pending:()=>[],resumeAll:async()=>[]};
@@ -1718,9 +1718,9 @@ const Smooth = (function () {
       if (media.removeEventListener) media.removeEventListener('change', reduced);
     };
   }
-  function routeLoading(el) {
+  function routeLoading(el, login) {
     if (!el) return function () {};
-    const finish = beginLoading('กำลังโหลดข้อมูล');
+    const finish = beginLoading('กำลังโหลดข้อมูล', login);
     el.setAttribute('aria-busy', 'true');
     return function () { finish(); el.removeAttribute('aria-busy'); };
   }
@@ -1863,7 +1863,7 @@ const App = (function () {
   }
 
   let renderSeq = 0;
-  async function render() {
+  async function render(options) {
     const seq = ++renderSeq;
     const parts = (location.hash.replace(/^#\/?/, '') || 'home').split('/');
     let route = parts[0] || 'home';
@@ -1873,7 +1873,7 @@ const App = (function () {
     const v = views[route];
     document.title = (v.title || '') + ' · ' + U.APP_NAME;
     const el = $('#view');
-    const done = Smooth.routeLoading(el);
+    const done = Smooth.routeLoading(el, !!(options && options.fromLogin && route === 'home'));
     Smooth.metrics(null);
     window.scrollTo(0, 0);
     try { await v.render(el, parts.slice(1)); }
@@ -2024,7 +2024,7 @@ const App = (function () {
         try { history.replaceState(null, '', location.pathname + location.search + '#/home'); } catch (e) { location.hash = '#/home'; }
       }
     }
-    await render();
+    await render({ fromLogin: true });
     if ((S.user.role === 'OFFICER' || S.user.role === 'SUPPLY_HEAD') && typeof Officer !== 'undefined') Officer.watch();
     if ((S.user.role === 'USER' || S.user.role === 'HEAD') && typeof Track !== 'undefined') Track.watch();
     Outbox.resumeAll().then(function (r) {

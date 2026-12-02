@@ -134,7 +134,7 @@ const App = (function () {
   }
 
   let renderSeq = 0;
-  async function render() {
+  async function render(options) {
     const seq = ++renderSeq;
     const parts = (location.hash.replace(/^#\/?/, '') || 'home').split('/');
     let route = parts[0] || 'home';
@@ -144,7 +144,7 @@ const App = (function () {
     const v = views[route];
     document.title = (v.title || '') + ' · ' + U.APP_NAME;
     const el = $('#view');
-    const done = Smooth.routeLoading(el);
+    const done = Smooth.routeLoading(el, !!(options && options.fromLogin && route === 'home'));
     Smooth.metrics(null);
     window.scrollTo(0, 0);
     try { await v.render(el, parts.slice(1)); }
@@ -295,7 +295,7 @@ const App = (function () {
         try { history.replaceState(null, '', location.pathname + location.search + '#/home'); } catch (e) { location.hash = '#/home'; }
       }
     }
-    await render();
+    await render({ fromLogin: true });
     if ((S.user.role === 'OFFICER' || S.user.role === 'SUPPLY_HEAD') && typeof Officer !== 'undefined') Officer.watch();
     if ((S.user.role === 'USER' || S.user.role === 'HEAD') && typeof Track !== 'undefined') Track.watch();
     Outbox.resumeAll().then(function (r) {
