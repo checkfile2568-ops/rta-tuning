@@ -102,7 +102,7 @@ const App = (function () {
     return items.map(function (x) {
       if (x[0] === '-') return '<div class="sep">' + U.esc(x[1]) + '</div>';
       const cnt = x[3] ? '<span class="cnt">' + x[3] + '</span>' : '';
-      return '<a href="#/' + x[0] + '" data-nav="' + x[0] + '" class="' + (cur === x[0] ? 'on' : '') + '">' + ICON(x[2]) + '<span>' + U.brk(x[1]) + '</span>' + cnt + '</a>';
+      return '<a href="#/' + x[0] + '" data-nav="' + x[0] + '"' + (cur === x[0] ? ' aria-current="page"' : '') + ' class="' + (cur === x[0] ? 'on' : '') + '">' + ICON(x[2]) + '<span>' + U.brk(x[1]) + '</span>' + cnt + '</a>';
     }).join('');
   }
 
@@ -122,18 +122,21 @@ const App = (function () {
       '<div class="main"><header class="mhead"><img class="mhead-seal" src="assets/img/court-seal.webp" alt="ตราศาลจังหวัดลพบุรี" width="172" height="240"><div><b>' + U.brk(U.APP_NAME) + '</b><span>' + U.esc(S.cfg.org_name || 'ศาลจังหวัดลพบุรี') + '</span></div>' +
       '<button class="userbtn" data-act="usermenu" aria-label="เมนูผู้ใช้">' + ICON('user') + ICON('chev') + '</button></header>' +
       '<div class="topbar"><span>' + today + '</span><button class="userbtn" data-act="usermenu"><span class="avatar">' + U.esc(init) + '</span>' + U.nameHtml(u) + '</button></div>' +
+      '<div class="route-status" id="route-status" role="status" hidden><i aria-hidden="true"></i>กำลังโหลดข้อมูล…</div>' +
       (v.cart ? '<div class="with-cart"><main class="content" id="view"></main><aside class="cart-panel" id="cartpanel" aria-label="ตะกร้า"></aside></div>'
               : '<main class="content" id="view"></main>') +
       '</div>' +
       '<nav class="bnav" aria-label="เมนูล่าง">' + bottomFor(u).map(function (x) {
         const dot = x[3] ? '<span class="dot">' + x[3] + '</span>' : '';
-        return '<a href="' + (x[0] === 'more' ? '#' : '#/' + x[0]) + '" data-act="' + (x[0] === 'more' ? 'more' : '') + '" class="' + (route === x[0] ? 'on' : '') + '">' + ICON(x[2]) + '<span>' + U.esc(x[1]) + '</span>' + dot + '</a>';
+        return '<a href="' + (x[0] === 'more' ? '#' : '#/' + x[0]) + '" data-act="' + (x[0] === 'more' ? 'more' : '') + '"' + (route === x[0] ? ' aria-current="page"' : '') + ' class="' + (route === x[0] ? 'on' : '') + '">' + ICON(x[2]) + '<span>' + U.esc(x[1]) + '</span>' + dot + '</a>';
       }).join('') + '</nav>' +
       (v.cart ? '<div class="cartbar"><button class="btn primary" data-act="gocart">' + ICON('cart') + '<span id="cartbar-t">ตรวจตะกร้า</span></button></div>' : '') +
       '</div>';
   }
 
+  let renderSeq = 0;
   async function render() {
+    const seq = ++renderSeq;
     const parts = (location.hash.replace(/^#\/?/, '') || 'home').split('/');
     let route = parts[0] || 'home';
     if (!views[route] || (views[route].roles && views[route].roles.indexOf(S.user.role) < 0)) route = 'home';
@@ -142,12 +145,16 @@ const App = (function () {
     const v = views[route];
     document.title = (v.title || '') + ' · ' + U.APP_NAME;
     const el = $('#view');
+    const done = Smooth.routeLoading(el);
+    Smooth.metrics(el);
+    window.scrollTo(0, 0);
     try { await v.render(el, parts.slice(1)); }
-    catch (e) { el.innerHTML = errorBox(e); }
+    catch (e) { if (el.isConnected) el.innerHTML = errorBox(e); }
+    finally { done(); }
+    if (seq !== renderSeq || !el.isConnected) return;
     if (v.cart && typeof Req !== 'undefined') Req.renderCart();
     U.refreshGreeting(ROOT());
     U.fitNames(ROOT());
-    window.scrollTo(0, 0);
   }
   function errorBox(e) {
     if (API.scope() && /^TRAINING_/.test(e && e.code || '')) return '<div class="notice warn"><div><b>พื้นที่ฝึกไม่พร้อมใช้งาน</b>' + U.esc(e.message) + '</div></div><a class="btn" href="#/training">เปิดเมนูทดลองใช้งาน</a> <button class="btn" data-act="training-leave">กลับคลังจริง</button>';
@@ -309,7 +316,7 @@ const App = (function () {
         if (dot) dot.remove();
         if (x[3]) a.insertAdjacentHTML('beforeend', '<span class="dot">' + Number(x[3]) + '</span>');
       });
-      if (S.route === 'home' && views.home) { await views.home.render($('#view')); U.fitNames(ROOT()); }
+      if (S.route === 'home' && views.home) { await render(); }
       return me;
     } catch (e) { return null; }
   }
@@ -404,11 +411,18 @@ const Login = (function () {
       '<p class="clay-help">ไม่พบชื่อ หรือยังไม่ได้ตั้ง PIN ติดต่อผู้ดูแลระบบ</p>', 1);
     const q = $('#q');
     q.focus();
-    q.addEventListener('input', U.debounce(function () { search(false); }, 180));
+    const delayedSearch = U.debounce(function () { search(false); }, 180);
+    q.addEventListener('input', function () {
+      // Invalidate a response immediately, including the debounce window between keystrokes.
+      searchSeq++;
+      const box = $('#res'); if (box) { box.classList.add('hide'); box.onclick = null; }
+      delayedSearch();
+    });
     q.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); search(true); } });
     $('#acct-refresh').onclick = function () { search(true); };
   }
   const memo = Object.create(null);
+  const searches = Object.create(null);
   let searchSeq = 0;
   /** เน้นส่วนของชื่อที่ตรงกับคำที่พิมพ์ (รวมสระ/วรรณยุกต์ที่ตามหลัง ไม่ตัดกลางตัวอักษรไทย) */
   function highlight(name, q) {
@@ -427,13 +441,16 @@ const Login = (function () {
     const refreshRow = $('#acct-refresh-row');
     if (!q) { box.classList.add('hide'); if (refreshRow) refreshRow.classList.add('hide'); if (refresh) refresh.disabled = false; return; }
     if (refresh) refresh.disabled = true;
-    box.classList.remove('hide'); box.classList.add('is-loading');
-    box.innerHTML = '<li class="acct-searching" role="status">กำลังค้นหารายชื่อ…</li>';
+    const cached = memo[q];
+    const fresh = !force && cached && Date.now() - cached.at < 30000;
+    box.classList.remove('hide');
+    if (!fresh) { box.classList.add('is-loading'); box.innerHTML = '<li class="acct-searching" role="status"><i class="search-spinner" aria-hidden="true"></i>กำลังค้นหารายชื่อ…</li>'; }
     $('#err').textContent = '';
     try {
-      const cached = memo[q];
-      const r = !force && cached && Date.now() - cached.at < 30000
-        ? cached.rows : await API.call('searchAccounts', { q: q });
+      if (!fresh && !searches[q]) {
+        searches[q] = API.call('searchAccounts', { q: q }).finally(function () { delete searches[q]; });
+      }
+      const r = fresh ? cached.rows : await searches[q];
       if (!Array.isArray(r)) throw new Error('ไม่สามารถอ่านรายชื่อได้ กรุณากดค้นหารายชื่อใหม่');
       // Never retain an empty search. Newly added/activated users must be discoverable immediately.
       if (r.length) memo[q] = { at: Date.now(), rows: r }; else delete memo[q];
@@ -543,17 +560,20 @@ const Login = (function () {
     if (ph && !$('#login-wait').hidden) { clearTimeout(waitTimer); ph.classList.add('is-ok'); ph.innerHTML = '<span class="pin-ok-mark" aria-hidden="true"></span>PIN ถูกต้อง'; const ht = $('#login-wait-hint'); if (ht) ht.textContent = 'กรุณารอสักครู่'; }
     else if (er) { er.classList.add('ok'); er.innerHTML = '<span class="pin-ok-mark" aria-hidden="true"></span>PIN ถูกต้อง'; }
     const reduce = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
-    return new Promise(function (res) { setTimeout(res, reduce ? 150 : 650); });
+    return new Promise(function (res) { setTimeout(res, reduce ? 0 : 240); });
   }
   async function submit() {
     if (busy) return;
     busy = true; waiting('กำลังตรวจสอบ PIN');
     const p = pin;
+    let prepared;
     try {
       const r = await API.call('login', { code: acct.code, pin: p });
       API.setToken(r.token);
       Store.ls.set('last_acct', { code: acct.code, name: r.user.name, dept: r.user.dept_name || acct.dept });
       if (r.mustChangePin) { busy = false; waiting(''); return r.pinChangeAllowed ? setPin(p) : newPin(); }
+      // Start authorized reads while the success feedback plays; never load private data before PIN verification.
+      if (!overlayFor) prepared = prepareEntry();
       await pinResult(true);
       if (overlayFor) { busy = false; waiting(''); return finishOverlay(r.user); }
     } catch (e) {
@@ -569,14 +589,22 @@ const Login = (function () {
       }
       return;
     }
-    return enter();
+    return enter(prepared);
+  }
+  function prepareEntry() {
+    const me = API.call('me').then(function (value) { Smooth.prepareHome(value); return value; });
+    // Resolve failures into a result now, so a fast rejection during the PIN animation is handled.
+    return Promise.all([me, API.call('catalog').catch(function () { return null; })])
+      .then(function (value) { return { value: value }; }, function (error) { return { error: error }; });
   }
   /* PIN ถูกต้องแล้ว — ถ้าโหลดหน้าแรกไม่สำเร็จ แสดงเป็นปัญหาการโหลด ไม่ใช่ PIN ผิด */
-  async function enter() {
+  async function enter(prepared) {
     busy = true;
     waiting('กำลังโหลดข้อมูล');
     try {
-      const results = await Promise.all([API.call('me'), API.call('catalog').catch(function () { return null; })]);
+      const loaded = await (prepared || prepareEntry());
+      if (loaded.error) throw loaded.error;
+      const results = loaded.value;
       App.S.startHome = true;
       await App.afterLogin(results[0], results[1]);
     } catch (e) {
