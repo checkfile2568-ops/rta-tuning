@@ -20,8 +20,8 @@ const ReqText = (function () {
     { k: 'meta_left', g: 'หัวกระดาษ', label: 'บรรทัดส่วนงาน (ซ้าย)', def: 'ใบเบิกวัสดุ **{{ส่วนงาน}}**', max: 120, opt: true },
     { k: 'meta_no', g: 'หัวกระดาษ', label: 'เลขที่ (ขวา)', def: 'เลขที่ **{{เลขที่}}**', max: 60 },
     { k: 'meta_date', g: 'หัวกระดาษ', label: 'วันที่ (ขวา)', def: 'วันที่ {{วันที่}}', max: 60 },
-    { k: 'intro', g: 'ประโยคขอเบิก', label: 'บัญชีบุคคล', def: 'ข้าพเจ้า {{ผู้ขอเบิก}} ตำแหน่ง {{ตำแหน่ง}} มีความประสงค์ขอเบิกวัสดุตามรายการต่อไปนี้ เพื่อ{{วัตถุประสงค์}}', max: 400, multi: true },
-    { k: 'intro_dept', g: 'ประโยคขอเบิก', label: 'บัญชีส่วนงาน (บัญชีที่ไม่ได้ใส่ตำแหน่ง)', def: '', max: 400, multi: true, opt: true, hint: 'เว้นว่าง = ใช้ประโยคแบบบัญชีบุคคล' },
+    { k: 'intro', g: 'ประโยคขอเบิก', label: 'บัญชีบุคคล', def: 'ข้าพเจ้า {{ผู้ขอเบิก}} ตำแหน่ง {{ตำแหน่ง}} มีความประสงค์ขอเบิกวัสดุตามรายการต่อไปนี้ เพื่อ{{วัตถุประสงค์}}', max: 400, multi: true, hint: 'กด Enter เพื่อขึ้นบรรทัดใหม่' },
+    { k: 'intro_dept', g: 'ประโยคขอเบิก', label: 'บัญชีส่วนงาน (ตำแหน่งว่างหรือ "-")', def: '', max: 400, multi: true, opt: true, hint: 'เว้นว่าง = ใช้ประโยคแบบบัญชีบุคคล · กด Enter เพื่อขึ้นบรรทัดใหม่' },
     { k: 'sum_line', g: 'ใต้ตาราง', label: 'บรรทัดรวมจ่ายจริง', def: 'รวมจ่ายจริงตามหน่วย: {{รวมจ่ายจริง}}', max: 120, opt: true, hint: 'เว้นว่าง = ไม่พิมพ์บรรทัดนี้' },
     { k: 'sum_none', g: 'ใต้ตาราง', label: 'คำแทนเมื่อยังไม่จ่าย', def: 'ยังไม่จ่าย', max: 40 },
     { k: 'sign_word', g: 'ช่องลงนาม', label: 'คำหน้าเส้นลงชื่อ', def: 'ลงชื่อ', max: 20 },
@@ -93,7 +93,11 @@ const ReqText = (function () {
 
   /** ส่วนต่าง ๆ ของใบเบิก (HTML) — print.js ประกอบตามโครงเดิม */
   function parts(r, over) {
-    const T = texts(over), D = data(r, T), f = function (k) { return fill(T[k], D); };
+    // 1.15.4 ช่องหลายบรรทัด (ประโยคขอเบิก หมายเหตุ): กด Enter = ขึ้นบรรทัดใหม่บนใบเบิก
+    const T = texts(over), D = data(r, T), f = function (k) {
+      const h = fill(T[k], D);
+      return BY[k] && BY[k].multi ? h.replace(/\r?\n/g, '<br>') : h;
+    };
     const ok = !!r.approval_valid;
     return {
       title: f('title'), org: f('org'), qr: T.qr.trim() ? f('qr') : '', meta_left: f('meta_left'), meta_no: f('meta_no'), meta_date: f('meta_date'),
