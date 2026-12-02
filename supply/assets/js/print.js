@@ -3,6 +3,8 @@
 'use strict';
 const PrintDoc = (function () {
   const dots = '..................................';
+  /** 1.15.2 บรรทัดตำแหน่งของบัญชีส่วนงาน (15pt) ยาวเท่าบรรทัดชื่อในวงเล็บ (17pt) */
+  const deptPosDots = '......................................';
   /** ข้อความท้ายกระดาษซ้ายล่าง (ใบเบิก) */
   function stamp() { return 'พิมพ์จาก' + U.APP_NAME + ' ' + U.thDateTime(new Date()); }
   /** ระยะขอบตามระเบียบงานสารบรรณ (ซม.): บน ขวา ล่าง ซ้าย — ซ้าย 3 ขวา 2 */
@@ -12,7 +14,9 @@ const PrintDoc = (function () {
     Array.prototype.forEach.call(root.querySelectorAll('.fit'), function (el) {
       el.style.whiteSpace = 'nowrap'; el.style.fontSize = '';
       let pt = parseFloat(getComputedStyle(el).fontSize) * 0.75;
-      while (el.scrollWidth > el.clientWidth + 1 && pt > 11) { pt -= 0.5; el.style.fontSize = pt + 'pt'; }
+      // 1.15.2 data-min = ขนาดเล็กสุดของช่องนั้น (pt) · ไม่ระบุ = แบบเดิม
+      const lim = el.hasAttribute('data-min') ? Number(el.getAttribute('data-min')) + 0.25 : 11;
+      while (el.scrollWidth > el.clientWidth + 1 && pt > lim) { pt -= 0.5; el.style.fontSize = pt + 'pt'; }
       if (el.scrollWidth > el.clientWidth + 1) el.style.whiteSpace = 'normal';
     });
   }
@@ -95,7 +99,9 @@ const PrintDoc = (function () {
       (X.total ? '<p style="font-size:14pt">' + X.total + '</p>' : '') +
       '<div class="sign">' +
       // 1.15.1 บัญชีส่วนงาน (ไม่มีตำแหน่ง): เว้นชื่อผู้ขอเบิกเป็นจุดไข่ปลา ให้หัวหน้าส่วนลงชื่อเอง
-      '<div>' + X.sign1 + '<br>(' + (ReqText.isDept(r) ? dots : U.esc(r.requester_name)) + ')<small class="fit">' + U.esc(r.requester_position || '') + '</small><small>' + X.date1 + '</small></div>' +
+      // 1.15.2 และเว้นบรรทัดตำแหน่งเป็นจุดไข่ปลา (ไม่มีคำนำ) ไว้ประทับตรา/เขียนตำแหน่ง
+      //        ชื่อผู้ขอเบิกยาว → ย่อตัวอักษรให้อยู่บรรทัดเดียว (fitText) เหมือนบรรทัดตำแหน่ง
+      '<div>' + X.sign1 + '<span class="fit nm" data-min="12">(' + (ReqText.isDept(r) ? dots : U.esc(r.requester_name)) + ')</span><small class="fit" data-min="12">' + (ReqText.isDept(r) ? deptPosDots : U.esc(r.requester_position || '')) + '</small><small>' + X.date1 + '</small></div>' +
       '<div>' + X.sign2 + '<br>(' + (r.approval_valid ? U.esc(r.approved_by_name) : dots) + ')<small class="fit">' + U.esc(r.approval_valid ? r.approved_position || '' : '') + '</small><small>' + X.date2 + '</small></div>' +
       '<div>' + X.sign3 + '<br>(' + (r.issuer_name ? U.esc(r.issuer_name) : dots) + ')<small>&nbsp;</small><small>' + X.date3 + '</small></div></div>' +
       '<div class="recv"><div>' + X.recv_title + '</div><div>' + X.recv_line + '</div>' +
