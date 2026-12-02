@@ -94,7 +94,8 @@ const PrintDoc = (function () {
       '<tbody>' + rows.join('') + '</tbody></table>' +
       (X.total ? '<p style="font-size:14pt">' + X.total + '</p>' : '') +
       '<div class="sign">' +
-      '<div>' + X.sign1 + '<br>(' + U.esc(r.requester_name) + ')<small class="fit">' + U.esc(r.requester_position || '') + '</small><small>' + X.date1 + '</small></div>' +
+      // 1.15.1 บัญชีส่วนงาน (ไม่มีตำแหน่ง): เว้นชื่อผู้ขอเบิกเป็นจุดไข่ปลา ให้หัวหน้าส่วนลงชื่อเอง
+      '<div>' + X.sign1 + '<br>(' + (ReqText.isDept(r) ? dots : U.esc(r.requester_name)) + ')<small class="fit">' + U.esc(r.requester_position || '') + '</small><small>' + X.date1 + '</small></div>' +
       '<div>' + X.sign2 + '<br>(' + (r.approval_valid ? U.esc(r.approved_by_name) : dots) + ')<small class="fit">' + U.esc(r.approval_valid ? r.approved_position || '' : '') + '</small><small>' + X.date2 + '</small></div>' +
       '<div>' + X.sign3 + '<br>(' + (r.issuer_name ? U.esc(r.issuer_name) : dots) + ')<small>&nbsp;</small><small>' + X.date3 + '</small></div></div>' +
       '<div class="recv"><div>' + X.recv_title + '</div><div>' + X.recv_line + '</div>' +
