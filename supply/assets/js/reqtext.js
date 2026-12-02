@@ -86,8 +86,8 @@ const ReqText = (function () {
       'ผู้แก้': r.edited_name || '', 'เหตุผลแก้': r.edit_reason || '', 'ชื่อระบบ': U.APP_NAME, 'เวลาพิมพ์': U.thDateTime(new Date())
     };
   }
-  /** บัญชีส่วนงาน = บัญชีที่ไม่ได้ใส่ตำแหน่ง */
-  function isDept(r) { return !String(r.requester_position || '').trim(); }
+  /** บัญชีส่วนงาน = บัญชีที่ไม่ได้ใส่ตำแหน่ง หรือใส่ตำแหน่งเป็น "-" (1.15.3 · "-" ไม่ถูกถามตำแหน่งตอนเข้าระบบ) */
+  function isDept(r) { const p = String(r.requester_position || '').trim(); return !p || p === '-'; }
   /** ใช้ประโยคแบบส่วนงานเมื่อเป็นบัญชีส่วนงาน และตั้งประโยคไว้ */
   function introKey(r, T) { return isDept(r) && String(T.intro_dept || '').trim() ? 'intro_dept' : 'intro'; }
 
