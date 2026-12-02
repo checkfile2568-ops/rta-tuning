@@ -1,7 +1,58 @@
-/* 1.18.0 · Loading feedback, authenticated home prefetch and visible summary counters. */
+/* 1.18.1 · Shared central 3D loader, authenticated home prefetch and summary counters. */
 'use strict';
 const Smooth = (function () {
   let warm = null, stopMetrics = function () {};
+  let assetWarm = false, currentLoad = null, loginLoad = null;
+  function prepareAssets() {
+    if (assetWarm) return;
+    assetWarm = true;
+    const connection = navigator.connection;
+    if (connection && (connection.saveData || /(^|-)2g$/.test(connection.effectiveType || ''))) return;
+    const prepare = function () {
+      if (document.querySelector('link[data-home-prefetch]')) return;
+      const link = document.createElement('link');
+      link.rel = 'prefetch'; link.as = 'script'; link.href = 'assets/vendor/chart.umd.js';
+      link.setAttribute('data-home-prefetch', ''); document.head.appendChild(link);
+    };
+    if (window.requestIdleCallback) window.requestIdleCallback(prepare, { timeout: 2000 });
+    else setTimeout(prepare, 1200);
+  }
+  function loadPanel() {
+    let panel = document.getElementById('app-load');
+    if (panel) return panel;
+    panel = document.createElement('div'); panel.id = 'app-load'; panel.className = 'premium-load'; panel.hidden = true;
+    panel.setAttribute('role', 'status'); panel.setAttribute('aria-live', 'polite'); panel.setAttribute('aria-atomic', 'true');
+    panel.innerHTML = '<div class="premium-load-card"><div class="load-sculpture" aria-hidden="true"><i class="load-orbit outer"></i><i class="load-orbit inner"></i><i class="load-pearl"></i><i class="load-shadow"></i></div>' +
+      '<b class="load-word" aria-hidden="true">Load</b><p class="load-phase"></p><p class="load-hint">กรุณารอสักครู่</p></div>';
+    document.body.appendChild(panel); return panel;
+  }
+  function beginLoading(phase) {
+    const panel = loadPanel(), wasVisible = !panel.hidden;
+    if (currentLoad) currentLoad.cancel();
+    const owner = { cancel: function () { clearTimeout(timer); clearTimeout(slowTimer); } };
+    let timer, slowTimer;
+    currentLoad = owner;
+    function update(text, ok) {
+      if (currentLoad !== owner) return false;
+      panel.querySelector('.load-phase').textContent = text;
+      panel.classList.toggle('is-ok', !!ok); return true;
+    }
+    panel.querySelector('.load-hint').textContent = 'กรุณารอสักครู่'; update(phase);
+    const show = function () { if (currentLoad === owner) panel.hidden = false; };
+    if (wasVisible) show(); else timer = setTimeout(show, 180);
+    slowTimer = setTimeout(function () { if (currentLoad === owner) panel.querySelector('.load-hint').textContent = 'กำลังรอการตอบกลับจากเซิร์ฟเวอร์…'; }, 8000);
+    const finish = function () {
+      owner.cancel();
+      if (currentLoad !== owner) return;
+      currentLoad = null; panel.hidden = true; panel.classList.remove('is-ok');
+    };
+    finish.update = update; return finish;
+  }
+  function loginLoading(phase, ok) {
+    if (!phase) { if (loginLoad) loginLoad(); loginLoad = null; return; }
+    if (loginLoad && loginLoad.update(phase, ok)) return;
+    loginLoad = beginLoading(phase);
+  }
   function context() { return [API.token(), API.scope(), API.epoch()].join('|'); }
   function prepareHome(me) {
     warm = null;
@@ -89,10 +140,9 @@ const Smooth = (function () {
   }
   function routeLoading(el) {
     if (!el) return function () {};
-    const status = document.getElementById('route-status');
+    const finish = beginLoading('กำลังโหลดข้อมูล');
     el.setAttribute('aria-busy', 'true');
-    const timer = setTimeout(function () { if (el.isConnected && status) status.hidden = false; }, 180);
-    return function () { clearTimeout(timer); el.removeAttribute('aria-busy'); if (status) status.hidden = true; };
+    return function () { finish(); el.removeAttribute('aria-busy'); };
   }
-  return { prepareHome: prepareHome, homeRead: homeRead, metrics: metrics, routeLoading: routeLoading };
+  return { prepareAssets: prepareAssets, prepareHome: prepareHome, homeRead: homeRead, metrics: metrics, routeLoading: routeLoading, loginLoading: loginLoading };
 })();

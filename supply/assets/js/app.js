@@ -122,7 +122,6 @@ const App = (function () {
       '<div class="main"><header class="mhead"><img class="mhead-seal" src="assets/img/court-seal.webp" alt="ตราศาลจังหวัดลพบุรี" width="172" height="240"><div><b>' + U.brk(U.APP_NAME) + '</b><span>' + U.esc(S.cfg.org_name || 'ศาลจังหวัดลพบุรี') + '</span></div>' +
       '<button class="userbtn" data-act="usermenu" aria-label="เมนูผู้ใช้">' + ICON('user') + ICON('chev') + '</button></header>' +
       '<div class="topbar"><span>' + today + '</span><button class="userbtn" data-act="usermenu"><span class="avatar">' + U.esc(init) + '</span>' + U.nameHtml(u) + '</button></div>' +
-      '<div class="route-status" id="route-status" role="status" hidden><i aria-hidden="true"></i>กำลังโหลดข้อมูล…</div>' +
       (v.cart ? '<div class="with-cart"><main class="content" id="view"></main><aside class="cart-panel" id="cartpanel" aria-label="ตะกร้า"></aside></div>'
               : '<main class="content" id="view"></main>') +
       '</div>' +
@@ -146,12 +145,13 @@ const App = (function () {
     document.title = (v.title || '') + ' · ' + U.APP_NAME;
     const el = $('#view');
     const done = Smooth.routeLoading(el);
-    Smooth.metrics(el);
+    Smooth.metrics(null);
     window.scrollTo(0, 0);
     try { await v.render(el, parts.slice(1)); }
     catch (e) { if (el.isConnected) el.innerHTML = errorBox(e); }
     finally { done(); }
     if (seq !== renderSeq || !el.isConnected) return;
+    Smooth.metrics(el);
     if (v.cart && typeof Req !== 'undefined') Req.renderCart();
     U.refreshGreeting(ROOT());
     U.fitNames(ROOT());
@@ -295,7 +295,7 @@ const App = (function () {
         try { history.replaceState(null, '', location.pathname + location.search + '#/home'); } catch (e) { location.hash = '#/home'; }
       }
     }
-    render();
+    await render();
     if ((S.user.role === 'OFFICER' || S.user.role === 'SUPPLY_HEAD') && typeof Officer !== 'undefined') Officer.watch();
     if ((S.user.role === 'USER' || S.user.role === 'HEAD') && typeof Track !== 'undefined') Track.watch();
     Outbox.resumeAll().then(function (r) {
@@ -401,6 +401,7 @@ const Login = (function () {
   }
   function show() {
     busy = false; waiting('');
+    Smooth.prepareAssets();
     acct = Store.ls.get('last_acct', null);
     pin = '';
     if (acct) return pinStep();
@@ -486,11 +487,7 @@ const Login = (function () {
       '<input id="pinin" class="pin-input" inputmode="numeric" autocomplete="one-time-code" maxlength="4" aria-label="PIN 4 หลัก">' +
       '<div class="keypad" id="kp">' + [1, 2, 3, 4, 5, 6, 7, 8, 9].map(function (n) { return '<button data-k="' + n + '">' + n + '</button>'; }).join('') +
       '<button class="fn clr" data-k="clr">ล้าง</button><button data-k="0">0</button><button class="fn del" data-k="del" aria-label="ลบตัวเลขล่าสุด"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5h10a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H9l-6-7z"/><path d="M12 9.5l5 5M17 9.5l-5 5"/></svg></button></div>' +
-      '<div class="login-wait" id="login-wait" hidden role="status" aria-live="polite" aria-atomic="true"><div class="login-wait-card">' +
-      '<div class="wait-dots" aria-hidden="true"><i></i><i></i><i></i></div>' +
-      '<div class="wait-symbol" aria-hidden="true"><svg viewBox="0 0 64 64" fill="none"><path d="M12 22 20 10h24l8 12v30H12Z"/><path d="M12 22h40M27 10v22l5-3 5 3V10M36 41h9M36 46h9"/></svg></div>' +
-      '<h3>กำลังเข้าสู่ระบบ</h3><p class="wait-phase" id="login-wait-phase">กำลังตรวจสอบ PIN</p><p class="wait-hint" id="login-wait-hint">กรุณารอสักครู่</p>' +
-      '<div class="wait-shimmer" aria-hidden="true"><i></i></div></div></div></div>' +
+      '</div>' +
       (overlayFor ? '' : '<p class="clay-help">ลืม PIN? ติดต่อผู้ดูแลระบบ</p>');
     if (overlayFor) { $('#reauth .box').innerHTML = html; }
     else mountLogin(html, 2);
@@ -519,7 +516,6 @@ const Login = (function () {
     if (chg) chg.onclick = function () { Store.ls.del('last_acct'); acct = null; show(); };
   }
   function dots() { U.$$('#dots i').forEach(function (d, i) { d.classList.toggle('on', i < pin.length); }); }
-  let waitTimer = null;
   function flashKey(key) {
     if (!/^(?:[0-9]|clr|del)$/.test(String(key))) return;
     const btn = $('#kp [data-k="' + key + '"]'); if (!btn) return;
@@ -527,19 +523,12 @@ const Login = (function () {
     setTimeout(function() { btn.classList.remove('key-flash'); }, 380);
   }
   function waiting(phase) {
-    clearTimeout(waitTimer);
-    const stage = $('#pin-stage'), panel = $('#login-wait');
-    if (!stage || !panel) return;
+    Smooth.loginLoading(phase);
+    const stage = $('#pin-stage');
+    if (!stage) return;
     stage.classList.toggle('is-waiting', !!phase); stage.setAttribute('aria-busy', phase ? 'true' : 'false');
-    panel.hidden = !phase;
     U.$$('#kp button').forEach(function(b) { b.disabled = !!phase; });
     const inp = $('#pinin'), chg = $('#chg'); if (inp) inp.disabled = !!phase; if (chg) chg.disabled = !!phase;
-    if (phase) {
-      $('#login-wait-phase').classList.remove('is-ok');
-      $('#login-wait-phase').textContent = phase;
-      $('#login-wait-hint').textContent = 'กรุณารอสักครู่';
-      waitTimer = setTimeout(function() { const hint = $('#login-wait-hint'); if (hint) hint.textContent = 'กำลังรอการตอบกลับจากเซิร์ฟเวอร์…'; }, 8000);
-    }
   }
   /** ผล PIN: ถูก = จุดเขียว + เครื่องหมายถูกสั้น ๆ ก่อนเข้า · ผิด = จุดแดงกระพริบ + สั่นเบา ๆ (มือถือ) */
   function pinResult(ok) {
@@ -555,12 +544,8 @@ const Login = (function () {
     busy = true;
     U.$$('#kp button').forEach(function (b) { b.disabled = true; });
     d.classList.add('good');
-    // 1.7.4 แสดง "PIN ถูกต้อง" ในการ์ดกำลังเข้าสู่ระบบเดิม (เปลี่ยนเฉพาะข้อความ) ไม่สลับกลับไปหน้าแป้นตัวเลข
-    const ph = $('#login-wait-phase');
-    if (ph && !$('#login-wait').hidden) { clearTimeout(waitTimer); ph.classList.add('is-ok'); ph.innerHTML = '<span class="pin-ok-mark" aria-hidden="true"></span>PIN ถูกต้อง'; const ht = $('#login-wait-hint'); if (ht) ht.textContent = 'กรุณารอสักครู่'; }
-    else if (er) { er.classList.add('ok'); er.innerHTML = '<span class="pin-ok-mark" aria-hidden="true"></span>PIN ถูกต้อง'; }
-    const reduce = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
-    return new Promise(function (res) { setTimeout(res, reduce ? 0 : 240); });
+    Smooth.loginLoading('PIN ถูกต้อง', true);
+    return Promise.resolve();
   }
   async function submit() {
     if (busy) return;
@@ -600,7 +585,7 @@ const Login = (function () {
   /* PIN ถูกต้องแล้ว — ถ้าโหลดหน้าแรกไม่สำเร็จ แสดงเป็นปัญหาการโหลด ไม่ใช่ PIN ผิด */
   async function enter(prepared) {
     busy = true;
-    waiting('กำลังโหลดข้อมูล');
+    waiting('กำลังเตรียมหน้าแรก');
     try {
       const loaded = await (prepared || prepareEntry());
       if (loaded.error) throw loaded.error;
