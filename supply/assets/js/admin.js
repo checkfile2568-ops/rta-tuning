@@ -148,15 +148,7 @@ App.view('users', {
           U.toast('บันทึกสิทธิ์ ' + a.name + ' เป็น ' + r.role_th + (r.replaced_head ? ' (แทนหัวหน้าเดิม: ' + r.replaced_head + ')' : ''), 'ok', 5000);
           App.render();
         } else if (b.dataset.a === 'signer') {
-          const d = deptOf(a);
-          const v = await U.modal({ title: 'ผู้ลงนาม · ' + (d.name || a.name), ok: 'บันทึก',
-            html: '<label class="field"><span>ชื่อผู้ลงนาม</span><input class="input" name="signer_name" maxlength="100" value="' + U.esc(d.signer_name || '') + '" placeholder="เช่น นายสมชาย ใจดี"></label>' +
-              '<label class="field"><span>ตำแหน่ง</span><input class="input" name="signer_position" maxlength="150" value="' + U.esc(d.signer_position || '') + '" placeholder="เช่น หัวหน้า' + U.esc(d.name || '') + '"></label>' +
-              '<p class="small muted">พิมพ์ในช่องผู้ขอเบิกของใบเบิกส่วนงานนี้ · เว้นว่างทั้งสองช่อง = เส้นจุดไว้เซ็นมือ</p>' });
-          if (!v) return;
-          await API.write('deptSignerSave', { dept_id: a.dept_id, signer_name: v.signer_name, signer_position: v.signer_position });
-          U.toast('บันทึกผู้ลงนาม ' + (d.name || '') + ' แล้ว', 'ok');
-          App.render();
+          if (await ESign.editDept(deptOf(a))) App.render();
         } else if (b.dataset.a === 'copy') {
           const text = msgFor(a);
           try { await navigator.clipboard.writeText(text); U.toast('คัดลอกข้อความแจ้ง ' + a.name + ' แล้ว', 'ok'); }

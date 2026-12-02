@@ -109,3 +109,11 @@
 .sheet.mr thead th span.nw { font-size: 13.5pt !important; }
 .sheet.mr thead th { padding-left: 2pt; padding-right: 2pt; }
 .sheet.mr td .v { font-size: 15pt; }
+
+/* Per-document signatures stay above the existing dotted line. */
+.sheet .es-slot { position:relative; }
+.sheet .es-ink { position:absolute; height:14mm; width:42mm; max-width:90%; bottom:calc(100% - 5mm); left:50%; transform:translateX(-50%); pointer-events:none; }
+.sheet .es-ink img { display:block; height:100%; width:100%; object-fit:contain; }
+.sheet .es-time { font-size:10pt; line-height:1.15; display:block; color:#333; }
+.sheet .es-edit-note { font-size:13pt; font-weight:bold; }
+.sheet .es-receiver { display:inline-block; min-width:70mm; }

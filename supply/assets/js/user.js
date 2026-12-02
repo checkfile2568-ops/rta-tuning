@@ -299,6 +299,7 @@ App.view('cart', {
           '<h2>ส่งคำขอเรียบร้อย</h2><p class="muted">เลขที่ <b style="color:var(--ink)">' + U.esc(r.req_no) + '</b> · สถานะ ' + stBadge(r.status) + '</p>' +
           (r.urgent ? '<p><span class="badge urgent">เร่งด่วน</span></p><p class="muted small">ส่งเป็นคำขอเบิกวัสดุเร่งด่วนแล้ว รอหัวหน้าเจ้าหน้าที่พัสดุพิจารณา</p>' : '<p class="muted small">ระบบจองของไว้ให้แล้ว เจ้าหน้าที่พัสดุจะจัดเตรียมและแจ้งเมื่อพร้อมรับ</p>') +
           '<div class="row" style="justify-content:center;margin-top:16px"><a class="btn" href="#/print/' + U.esc(r.req_id) + '">' + ICON('print') + 'พิมพ์ใบเบิก</a>' +
+          (ESign.enabled() ? '<a class="btn" href="#/print/' + U.esc(r.req_id) + '">ลายเซ็นอิเล็กทรอนิกส์ (e-Signature)</a>' : '') +
           '<a class="btn primary" href="#/my">ดูคำขอของฉัน</a></div></div>';
       } catch (e) {
         if (it.status === 'rejected') {
@@ -639,7 +640,7 @@ App.view('approve', {
         if (request.stock_stale || !stockFresh || bad) { U.toast('กรุณาอัปเดตยอดและระบุจำนวนอนุมัติไม่เกินยอดพร้อมอนุมัติและจำนวนที่ขอ', 'err'); return; }
         if (!items.some(function (i) { return i.qty_approved > 0; })) { U.toast('ถ้าไม่จ่ายทุกรายการ ให้กดไม่อนุมัติพร้อมเหตุผล', 'err'); return; }
         busy = true; U.$$('button,input', c).forEach(function (x) { x.disabled = true; });
-        try { await API.write('approveRequest', { req_id: id, items: items, expected_updated_at: request.updated_at }); U.toast('อนุมัติ กันจำนวนวัสดุ และบันทึกผู้ลงนามแล้ว', 'ok'); await App.refreshMe(); App.render(); }
+        try { await API.write('approveRequest', { req_id: id, items: items, expected_updated_at: request.updated_at }); await ESign.afterAction(id, 'APPR'); U.toast('อนุมัติ กันจำนวนวัสดุ และบันทึกผู้ลงนามแล้ว', 'ok'); await App.refreshMe(); App.render(); }
         catch (er) { busy = false; U.$$('button,input', c).forEach(function (x) { x.disabled = false; }); recover(); U.toast(er.message, 'err'); await refreshStock(); }
       } else if (e.target.closest('[data-back]')) {
         if (request.stock_stale) return;
@@ -705,6 +706,7 @@ App.view('profile', {
         U.toast('เปลี่ยน PIN แล้ว', 'ok');
       } catch (x) { er.textContent = x.message; }
     };
+    if (App.S.cfg.esign_version) await ESign.profile(el);
     U.$('#lo').onclick = function () { App.logout(); };
   }
 });

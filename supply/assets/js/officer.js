@@ -295,6 +295,8 @@ App.view('queue', {
           if (!v) return;
           const items = r.items.map(function (i) { return { item_id: i.item_id, qty_issued: Number(v['q_' + i.item_id]) }; });
           const res = await API.write('issueRequest', { req_id: r.req_id, receiver_name: v.receiver, items: items });
+          await ESign.afterAction(r.req_id, 'ISS');
+          await ESign.afterAction(r.req_id, 'RECV');
           U.toast('ส่งมอบ ' + r.req_no + ' แล้ว' + (res.partial ? ' (บางส่วน)' : ''), 'ok');
           if (await U.confirm('พิมพ์ใบเบิก', 'พิมพ์ใบเบิก ' + U.esc(r.req_no) + ' พร้อมชื่อเจ้าหน้าที่พัสดุหรือไม่', 'พิมพ์')) { location.hash = '#/print/' + r.req_id; return; }
         } else if (a === 'cancel') {
