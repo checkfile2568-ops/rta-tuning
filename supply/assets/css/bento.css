@@ -1,5 +1,6 @@
 /* 1.18.0 · Summary numerals retain the original navy/gold theme. */
 .metric-3d { font-variant-numeric: tabular-nums; font-feature-settings: "tnum"; }
+.metric-3d > .metric-face, .kpi .metric-3d > .metric-face { font: inherit; line-height: inherit; letter-spacing: inherit; margin: 0; color: inherit; }
 .kpi > .metric-3d { color: var(--navy-ink, #173b66); text-shadow: 0 1px 0 #fff, 0 2px 0 #bdcce0, 0 3px 0 #a7bcd6, 0 5px 8px #0e2a4d21; letter-spacing: .015em; }
 .kpi > .metric-3d .metric-face { display: inline-block; min-width: 2ch; }
 @media print {

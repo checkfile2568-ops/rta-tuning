@@ -978,6 +978,7 @@ span.nw, small.nw, .mhead b .nw, .brand .nw, .nav a .nw { display: inline !impor
 
 /* 1.18.0 · Summary numerals retain the original navy/gold theme. */
 .metric-3d { font-variant-numeric: tabular-nums; font-feature-settings: "tnum"; }
+.metric-3d > .metric-face, .kpi .metric-3d > .metric-face { font: inherit; line-height: inherit; letter-spacing: inherit; margin: 0; color: inherit; }
 .kpi > .metric-3d { color: var(--navy-ink, #173b66); text-shadow: 0 1px 0 #fff, 0 2px 0 #bdcce0, 0 3px 0 #a7bcd6, 0 5px 8px #0e2a4d21; letter-spacing: .015em; }
 .kpi > .metric-3d .metric-face { display: inline-block; min-width: 2ch; }
 @media print {
@@ -2773,7 +2774,7 @@ App.view('dash', {
         (d.dept_id === 'ALL' ? '<div class="card"><h3>การเบิกตามส่วนงาน</h3><div class="chartbox"><canvas id="c3"></canvas></div></div>' : '') +
         (d.can_value && d.by_cat && d.by_cat.length ? '<div class="card"><h3>มูลค่าเบิกจ่ายตามหมวด (บาท)</h3><div class="chartbox"><canvas id="c4"></canvas></div></div>' : '') +
         '<p class="small muted">ตัวเลขทั้งหมดคำนวณจากบัญชีความเคลื่อนไหวและใบเบิก ไม่มีการกรอกยอดสรุปเอง · แดชบอร์ดเต็ม (ABC ผู้จำหน่าย ส่งออก PDF) อยู่ในเฟส 3</p>';
-      try { await U.loadScript('assets/vendor/chart.umd.js'); } catch (e) { return; }
+      try { await U.loadScript('https://checkfile2568-ops.github.io/rta-tuning/supply/assets/vendor/chart.umd.js'); } catch (e) { return; }
       if (!el.isConnected || seq !== drawSeq) return;
       Chart.defaults.font.family = "'NotoThai', sans-serif";
       Chart.defaults.color = '#33455F';
@@ -2813,6 +2814,6 @@ App.view('dash', {
 });
 
 App.view('home',{title:'ภาพรวม',render:el=>Admin.home(el)});
-document.addEventListener('click',e=>{const a=e.target.closest('a[href^="#/"]');if(a&&!/^#\/(home|dash)$/.test(a.getAttribute('href'))){e.preventDefault();e.stopPropagation();U.toast('ตัวอย่างนี้เปิดให้ทดลองหน้าแรกและสถิติ','warn')}},true);
+document.addEventListener('click',e=>{const a=e.target.closest('a[href^="#/"]');if(!a)return;e.preventDefault();e.stopPropagation();if(/^#\/(home|dash)$/.test(a.getAttribute('href')))App.go(a.getAttribute('href'));else U.toast('ตัวอย่างนี้เปิดให้ทดลองหน้าแรกและสถิติ','warn')},true);
 App.boot();
 </script></body></html>

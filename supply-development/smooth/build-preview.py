@@ -29,9 +29,10 @@ const RealTrial={banner:()=>''},Training={banner:()=>''};
 js=boot+'\n'+'\n'.join((web/'assets/js'/name).read_text() for name in ['util.js','smooth.js','app.js','admin.js','dash.js'])
 js+=r'''
 App.view('home',{title:'ภาพรวม',render:el=>Admin.home(el)});
-document.addEventListener('click',e=>{const a=e.target.closest('a[href^="#/"]');if(a&&!/^#\/(home|dash)$/.test(a.getAttribute('href'))){e.preventDefault();e.stopPropagation();U.toast('ตัวอย่างนี้เปิดให้ทดลองหน้าแรกและสถิติ','warn')}},true);
+document.addEventListener('click',e=>{const a=e.target.closest('a[href^="#/"]');if(!a)return;e.preventDefault();e.stopPropagation();if(/^#\/(home|dash)$/.test(a.getAttribute('href')))App.go(a.getAttribute('href'));else U.toast('ตัวอย่างนี้เปิดให้ทดลองหน้าแรกและสถิติ','warn')},true);
 App.boot();
 '''
 js=js.replace('assets/img/court-seal.webp','https://checkfile2568-ops.github.io/rta-tuning/supply/assets/img/court-seal.webp')
+js=js.replace("'assets/vendor/chart.umd.js'","'https://checkfile2568-ops.github.io/rta-tuning/supply/assets/vendor/chart.umd.js'")
 html='''<!doctype html><html lang="th"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><base href="https://checkfile2568-ops.github.io/rta-tuning/supply/"><title>ตัวอย่างความลื่นไหล · ระบบวัสดุ 1.18.0</title><style>'''+css+'''\n.demo-note{padding:10px 16px;background:#fff3cf;color:#173b66;text-align:center;font-size:14px;position:relative;z-index:50}.demo-note b{font-weight:700}</style></head><body><div class="demo-note"><b>ตัวอย่าง 1.18.0 · ข้อมูลจำลองทั้งหมด</b> — พิมพ์ชื่อ “ตัวอย่าง” แล้วเลือกชื่อ · PIN 2468 · ทดลองหน้าแรกและสถิติได้ · ไม่เชื่อมฐานข้อมูลจริง</div><div id="root"></div><script>'''+js.replace('</script',r'<\/script')+'</script></body></html>'
 out=Path(__file__).with_name('preview.html');out.write_text(html);print(f'{out.name}: {out.stat().st_size} bytes')
