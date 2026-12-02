@@ -101,7 +101,9 @@ const PrintDoc = (function () {
       // 1.15.1 บัญชีส่วนงาน (ไม่มีตำแหน่ง): เว้นชื่อผู้ขอเบิกเป็นจุดไข่ปลา ให้หัวหน้าส่วนลงชื่อเอง
       // 1.15.2 และเว้นบรรทัดตำแหน่งเป็นจุดไข่ปลา (ไม่มีคำนำ) ไว้ประทับตรา/เขียนตำแหน่ง
       //        ชื่อผู้ขอเบิกยาว → ย่อตัวอักษรให้อยู่บรรทัดเดียว (fitText) เหมือนบรรทัดตำแหน่ง
-      '<div>' + X.sign1 + '<span class="fit nm" data-min="12">(' + (ReqText.isDept(r) ? dots : U.esc(r.requester_name)) + ')</span><small class="fit" data-min="12">' + (ReqText.isDept(r) ? deptPosDots : U.esc(r.requester_position || '')) + '</small><small>' + X.date1 + '</small></div>' +
+      // 1.16.0 บัญชีส่วนงานที่ตั้งผู้ลงนามไว้: พิมพ์ (ชื่อผู้ลงนาม) + ตำแหน่ง · ไม่ได้ตั้ง = เส้นจุดเหมือนเดิม
+      '<div>' + X.sign1 + '<span class="fit nm" data-min="12">(' + (ReqText.isDept(r) ? (r.signer_name ? U.esc(r.signer_name) : dots) : U.esc(r.requester_name)) + ')</span><small class="fit" data-min="12">' +
+      (ReqText.isDept(r) ? (r.signer_name || r.signer_position ? U.esc(r.signer_position || '') : deptPosDots) : U.esc(r.requester_position || '')) + '</small><small>' + X.date1 + '</small></div>' +
       '<div>' + X.sign2 + '<br>(' + (r.approval_valid ? U.esc(r.approved_by_name) : dots) + ')<small class="fit">' + U.esc(r.approval_valid ? r.approved_position || '' : '') + '</small><small>' + X.date2 + '</small></div>' +
       '<div>' + X.sign3 + '<br>(' + (r.issuer_name ? U.esc(r.issuer_name) : dots) + ')<small>&nbsp;</small><small>' + X.date3 + '</small></div></div>' +
       '<div class="recv"><div>' + X.recv_title + '</div><div>' + X.recv_line + '</div>' +
@@ -217,7 +219,7 @@ App.view('print', {
     if (slip && ReqTextEdit.canEdit()) {
       const b = document.createElement('a');
       b.className = 'btn'; b.id = 'rt-edit'; b.href = '#/reqtext' + (one ? '/' + encodeURIComponent(one.req_id) : '');
-      b.innerHTML = ICON('edit') + 'แก้ข้อความใบเบิก';
+      b.innerHTML = ICON('edit') + 'ตั้งค่าใบเบิก';
       U.$('#pr').parentNode.insertBefore(b, U.$('#pr'));
     }
     const pv = U.$('#pv');
