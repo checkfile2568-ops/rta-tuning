@@ -246,6 +246,7 @@ App.view('settings', {
       '<div class="card"><h3>การเบิก</h3>' + field('request_rule') + field('show_qty_to_user') + field('approval_enabled') + field('requests_paused') + field('lead_alert_days') + field('default_lead_days') + '</div>' +
       '<div class="card"><h3>หน่วยงานและเอกสาร</h3><div class="grid2">' + field('org_name') + field('app_name') + '</div>' + field('print_margin_cm') +
       '<div class="grid3">' + ['prefix_REQ', 'prefix_RCV', 'prefix_ADJ', 'prefix_RET', 'prefix_OPN', 'prefix_PO'].map(field).join('') + '</div></div>' +
+      '<div class="card row"><div><h3>ข้อความใบเบิก</h3><p class="small muted">แก้ถ้อยคำบนใบเบิก เช่น ประโยคขอเบิก ชื่อช่องลงนาม ช่องผู้รับวัสดุ · ตารางและรูปแบบหน้าคงเดิม</p></div><span class="spacer"></span><a class="btn" href="#/reqtext">' + ICON('edit') + 'แก้ไข</a></div>' +
       '<div class="card"><h3>รายงานวัสดุคงเหลือประจำเดือน</h3>' + field('monthly_report_mode') +
       '<p class="small muted">อัตโนมัติ: ทุกวันที่ 1 เวลาประมาณ 02:00 ระบบจัดทำร่างของเดือนก่อน แล้วแจ้งเจ้าหน้าที่พัสดุให้ตรวจและยืนยัน · เจ้าหน้าที่พัสดุจัดทำ: กด "จัดทำรายงาน" เองเมื่อปิดเดือน (ระบบเตือนที่หน้าแรกถ้ายังไม่ทำ) · ทั้งสองแบบต้องยืนยันก่อนตัวเลขถูกล็อก</p>' +
       field('monthly_show_value') + '</div>' +
