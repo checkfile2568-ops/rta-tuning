@@ -77,6 +77,14 @@ App.view('users', {
       if (k === 'off') return head + 'บัญชีปิดใช้งานอยู่ กรุณาติดต่อผู้ดูแลบัญชีกลาง';
       return '';
     };
+    // 1.16.0 ผู้ลงนามของส่วนงาน (บัญชีส่วนงาน = ตำแหน่ง "-")
+    const isDeptAcct = function (a) { const p = String(a.position || '').trim(); return p === '-' && !!a.dept_id; };
+    const deptOf = function (a) { return ms.departments.find(function (d) { return d.dept_id === a.dept_id; }) || {}; };
+    const signerLine = function (a) {
+      if (!isDeptAcct(a)) return '';
+      const d = deptOf(a);
+      return '<br><small class="muted">ผู้ลงนาม: ' + (d.signer_name ? U.esc(d.signer_name) + (d.signer_position ? ' · ' + U.esc(d.signer_position) : '') : 'ยังไม่ตั้ง (เว้นให้เซ็นมือ)') + '</small>';
+    };
     const draw = function () {
       const fl = (FL.find(function (x) { return x[0] === F.f; }) || FL[0]);
       U.$('#flt').innerHTML = FL.map(function (x) {
@@ -89,11 +97,12 @@ App.view('users', {
           return '<tr data-c="' + U.esc(a.code) + '"><td><b>' + U.esc(a.name) + '</b><br><small class="muted">' + U.esc(a.code) + (a.account_dept ? ' · บัญชีระบุ: ' + U.esc(a.account_dept) : '') + '</small>' +
             (!a.active ? '<br><span class="badge gray">ปิดบัญชี</span>' : '') + (a.locked ? '<br><span class="badge out">' + (a.lock_source === 'PRINTHUB' ? 'ถูกล็อกที่ PrintHub' : 'ล็อก (PIN ผิด)') + '</span>' : '') +
             (!a.has_pin ? '<br><span class="badge low">ยังไม่ตั้ง PIN</span>' : '') + (a.must_change ? '<br><span class="badge low">' + (local ? 'ต้องตั้ง PIN ใหม่' : 'ต้องตั้ง PIN ใหม่ที่ PrintHub') + '</span>' : '') +
-            (a.head_of ? '<br><span class="badge gold nodot">หัวหน้า ' + U.esc(a.head_of) + '</span>' : '') + '</td>' +
+            (a.head_of ? '<br><span class="badge gold nodot">หัวหน้า ' + U.esc(a.head_of) + '</span>' : '') + signerLine(a) + '</td>' +
             '<td><select class="input" name="role">' + roles.map(function (r) { return '<option value="' + r[0] + '"' + (r[0] === a.role ? ' selected' : '') + '>' + r[1] + '</option>'; }).join('') + '</select>' + (a.role_set ? '' : '<small class="muted">ค่าเริ่มต้น</small>') + '</td>' +
             '<td><select class="input" name="dept"><option value="">— ยังไม่ระบุ —</option>' + depts.map(function (d) { return '<option value="' + U.esc(d.dept_id) + '"' + (d.dept_id === a.dept_id ? ' selected' : '') + '>' + U.esc(d.name) + '</option>'; }).join('') + '</select></td>' +
             '<td><input class="input" name="pos" list="pl" value="' + U.esc(a.position) + '"></td><td class="small">' + (a.last_login ? U.thDateTime(a.last_login) : '—') + '</td>' +
             '<td><div class="row" style="flex-wrap:nowrap"><button class="btn sm primary" data-a="save">บันทึก</button><button class="btn sm" data-a="out" title="ให้ออกจากระบบทันที">ออกจากระบบ</button>' +
+            (isDeptAcct(a) ? '<button class="btn sm" data-a="signer" title="ชื่อและตำแหน่งที่พิมพ์ในช่องผู้ขอเบิกของใบเบิก">ผู้ลงนาม</button>' : '') +
             (a.locked && a.lock_source === 'SUPPLY' ? '<button class="btn sm" data-a="unlock" title="ปลดล็อกการใส่ PIN ผิดในระบบนี้">ปลดล็อก</button>' : '') + '</div>' +
             (local ? (issue(a) || a.code !== App.S.user.code ? '<div class="row" style="flex-wrap:nowrap;margin-top:6px">' + (issue(a) ? '<button class="btn sm ghost" data-a="copy" title="คัดลอกข้อความแจ้งผู้ใช้">' + ICON('copy') + 'คัดลอกข้อความแจ้ง</button>' : '') +
               (a.code !== App.S.user.code ? '<button class="btn sm ghost" data-a="reset" title="ตั้ง PIN ชั่วคราวให้ผู้ใช้">รีเซ็ต PIN</button>' : '') + '</div>' : '') :
@@ -137,6 +146,16 @@ App.view('users', {
           const role = tr.querySelector('[name=role]').value;
           const r = await API.write('saveAccess', { user_code: a.code, role: role, dept_id: tr.querySelector('[name=dept]').value, position: tr.querySelector('[name=pos]').value });
           U.toast('บันทึกสิทธิ์ ' + a.name + ' เป็น ' + r.role_th + (r.replaced_head ? ' (แทนหัวหน้าเดิม: ' + r.replaced_head + ')' : ''), 'ok', 5000);
+          App.render();
+        } else if (b.dataset.a === 'signer') {
+          const d = deptOf(a);
+          const v = await U.modal({ title: 'ผู้ลงนาม · ' + (d.name || a.name), ok: 'บันทึก',
+            html: '<label class="field"><span>ชื่อผู้ลงนาม</span><input class="input" name="signer_name" maxlength="100" value="' + U.esc(d.signer_name || '') + '" placeholder="เช่น นายสมชาย ใจดี"></label>' +
+              '<label class="field"><span>ตำแหน่ง</span><input class="input" name="signer_position" maxlength="150" value="' + U.esc(d.signer_position || '') + '" placeholder="เช่น หัวหน้า' + U.esc(d.name || '') + '"></label>' +
+              '<p class="small muted">พิมพ์ในช่องผู้ขอเบิกของใบเบิกส่วนงานนี้ · เว้นว่างทั้งสองช่อง = เส้นจุดไว้เซ็นมือ</p>' });
+          if (!v) return;
+          await API.write('deptSignerSave', { dept_id: a.dept_id, signer_name: v.signer_name, signer_position: v.signer_position });
+          U.toast('บันทึกผู้ลงนาม ' + (d.name || '') + ' แล้ว', 'ok');
           App.render();
         } else if (b.dataset.a === 'copy') {
           const text = msgFor(a);
@@ -246,7 +265,7 @@ App.view('settings', {
       '<div class="card"><h3>การเบิก</h3>' + field('request_rule') + field('show_qty_to_user') + field('approval_enabled') + field('requests_paused') + field('lead_alert_days') + field('default_lead_days') + '</div>' +
       '<div class="card"><h3>หน่วยงานและเอกสาร</h3><div class="grid2">' + field('org_name') + field('app_name') + '</div>' + field('print_margin_cm') +
       '<div class="grid3">' + ['prefix_REQ', 'prefix_RCV', 'prefix_ADJ', 'prefix_RET', 'prefix_OPN', 'prefix_PO'].map(field).join('') + '</div></div>' +
-      '<div class="card row"><div><h3>ข้อความใบเบิก</h3><p class="small muted">แก้ถ้อยคำบนใบเบิก เช่น ประโยคขอเบิก ชื่อช่องลงนาม ช่องผู้รับวัสดุ · ตารางและรูปแบบหน้าคงเดิม</p></div><span class="spacer"></span><a class="btn" href="#/reqtext">' + ICON('edit') + 'แก้ไข</a></div>' +
+      '<div class="card row"><div><h3>ตั้งค่าใบเบิก</h3><p class="small muted">ข้อความบนใบเบิก (ประโยคขอเบิก ชื่อช่องลงนาม ช่องผู้รับวัสดุ) และผู้ลงนามของแต่ละส่วนงาน · ตารางและรูปแบบหน้าคงเดิม</p></div><span class="spacer"></span><a class="btn" href="#/reqtext">' + ICON('edit') + 'แก้ไข</a></div>' +
       '<div class="card"><h3>รายงานวัสดุคงเหลือประจำเดือน</h3>' + field('monthly_report_mode') +
       '<p class="small muted">อัตโนมัติ: ทุกวันที่ 1 เวลาประมาณ 02:00 ระบบจัดทำร่างของเดือนก่อน แล้วแจ้งเจ้าหน้าที่พัสดุให้ตรวจและยืนยัน · เจ้าหน้าที่พัสดุจัดทำ: กด "จัดทำรายงาน" เองเมื่อปิดเดือน (ระบบเตือนที่หน้าแรกถ้ายังไม่ทำ) · ทั้งสองแบบต้องยืนยันก่อนตัวเลขถูกล็อก</p>' +
       field('monthly_show_value') + '</div>' +

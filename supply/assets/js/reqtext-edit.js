@@ -22,7 +22,7 @@ const ReqTextEdit = (function () {
 })();
 
 App.view('reqtext', {
-  title: 'ข้อความใบเบิก', roles: ReqTextEdit.ROLES,
+  title: 'ตั้งค่าใบเบิก', roles: ReqTextEdit.ROLES,
   render: async function (el, params) {
     el.innerHTML = '<div class="skel"></div>';
     await App.refreshMe();                       // ข้อความล่าสุด (กันบันทึกทับของคนอื่น)
@@ -42,8 +42,10 @@ App.view('reqtext', {
         (d.hint ? '<small class="muted">' + U.esc(d.hint) + '</small>' : '') + '<small class="rt-err" hidden></small></div>';
     };
     const who = saved.at ? '<p class="small muted" id="rt-who">แก้ล่าสุด ' + U.thDateTime(saved.at) + (saved.by_name ? ' โดย ' + U.esc(saved.by_name) : '') + '</p>' : '<p class="small muted" id="rt-who">ยังใช้ข้อความเริ่มต้นของระบบ</p>';
-    el.innerHTML = '<div class="page-h row"><div><h1>ข้อความใบเบิก</h1><p>แก้ได้เฉพาะถ้อยคำ · ตารางและรูปแบบหน้าคงเดิม · ใช้กับใบเบิกทุกใบ รวมถึงใบเก่าที่พิมพ์ซ้ำ</p></div><span class="spacer"></span>' +
+    el.innerHTML = '<div class="page-h row"><div><h1>ตั้งค่าใบเบิก</h1><p>ข้อความใบเบิก: แก้ได้เฉพาะถ้อยคำ ตารางและรูปแบบหน้าคงเดิม ใช้กับใบเบิกทุกใบ · ผู้ลงนามส่วนงาน: ชื่อที่พิมพ์ในช่องผู้ขอเบิก</p></div><span class="spacer"></span>' +
       '<button class="btn" id="rt-back">กลับ</button></div>' +
+      '<div class="seg rt-mode" style="margin-bottom:12px"><button type="button" data-m="text" class="on">ข้อความใบเบิก</button><button type="button" data-m="signer">ผู้ลงนามส่วนงาน</button></div>' +
+      '<div id="rt-signers" hidden></div>' +
       '<div class="seg rt-tabs"><button type="button" data-tab="edit" class="on">แก้ไข</button><button type="button" data-tab="pv">ตัวอย่าง</button></div>' +
       '<div class="rt-wrap" data-tab="edit"><form class="card rt-form" id="rt-f" autocomplete="off">' +
       '<div class="rt-chips"><span class="small muted">แทรกช่องเติม:</span>' + ReqText.FIELDS.map(function (f) { return '<button type="button" class="chip sm" data-ins="' + U.esc(f[0]) + '" title="' + U.esc(f[1]) + '">' + U.esc(f[0]) + '</button>'; }).join('') + '</div>' +
@@ -135,6 +137,40 @@ App.view('reqtext', {
         App.render();
       } catch (er) { U.toast(er.message, 'err', 7000); }
       this.classList.remove('busy');
+    };
+    // 1.16.0 ผู้ลงนามส่วนงาน: ชื่อ+ตำแหน่งที่พิมพ์ในช่องผู้ขอเบิกของบัญชีส่วนงาน (ตำแหน่ง "-")
+    const signers = async function () {
+      const box = U.$('#rt-signers');
+      box.innerHTML = '<div class="skel"></div>';
+      let ds = [];
+      try { ds = ((await API.call('masters')).departments || []).filter(function (d) { return d.active; }); } catch (er) { box.innerHTML = '<div class="notice warn"><div>' + U.esc(er.message) + '</div></div>'; return; }
+      box.innerHTML = '<div class="card"><p class="small muted" style="margin-top:0">ใช้กับบัญชีส่วนงาน (ตำแหน่ง "-") · พิมพ์เป็น (ชื่อผู้ลงนาม) และตำแหน่งใต้คำว่า "ผู้ขอเบิก" · เว้นว่างทั้งสองช่อง = เส้นจุดไว้เซ็นมือ · ใบที่ยื่นแล้วเก็บชื่อตอนยื่น</p>' +
+        '<div class="tablewrap"><table class="t"><thead><tr><th>ส่วนงาน</th><th>ชื่อผู้ลงนาม</th><th>ตำแหน่ง</th><th></th></tr></thead><tbody>' +
+        ds.map(function (d) {
+          return '<tr data-d="' + U.esc(d.dept_id) + '"><td><b>' + U.esc(d.name) + '</b></td>' +
+            '<td><input class="input" name="sn" maxlength="100" value="' + U.esc(d.signer_name || '') + '" placeholder="เช่น นายสมชาย ใจดี"></td>' +
+            '<td><input class="input" name="sp" maxlength="150" value="' + U.esc(d.signer_position || '') + '" placeholder="เช่น หัวหน้า' + U.esc(d.name) + '"></td>' +
+            '<td><button type="button" class="btn sm primary" data-save>บันทึก</button></td></tr>';
+        }).join('') + '</tbody></table></div></div>';
+      box.onclick = async function (e) {
+        const b = e.target.closest('[data-save]'); if (!b) return;
+        const tr = b.closest('tr');
+        b.classList.add('busy');
+        try {
+          const x = await API.write('deptSignerSave', { dept_id: tr.dataset.d, signer_name: tr.querySelector('[name=sn]').value, signer_position: tr.querySelector('[name=sp]').value });
+          U.toast(x.changed ? 'บันทึกผู้ลงนามแล้ว' : 'ไม่มีการเปลี่ยนแปลง', x.changed ? 'ok' : 'info');
+          if (real && real.dept_id === tr.dataset.d && ReqText.isDept(real)) { real.signer_name = x.signer_name; real.signer_position = x.signer_position; }
+        } catch (er) { U.toast(er.message, 'err', 6000); }
+        b.classList.remove('busy');
+      };
+    };
+    U.$('.rt-mode').onclick = function (e) {
+      const b = e.target.closest('button'); if (!b) return;
+      U.$$('.rt-mode button').forEach(function (x) { x.classList.toggle('on', x === b); });
+      const sg = b.dataset.m === 'signer';
+      U.$('#rt-signers').hidden = !sg;
+      ['.rt-tabs', '.rt-wrap', '.rt-actions'].forEach(function (q) { U.$(q).style.display = sg ? 'none' : ''; });
+      if (sg) signers(); else draw();
     };
     window.addEventListener('resize', fit);
     draw();
