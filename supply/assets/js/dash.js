@@ -22,6 +22,7 @@ App.view('dash', {
     };
     const summarySheet = function () { return { name: 'สรุปต่อวัสดุ', head: ['วัสดุ', 'รวมที่ได้รับ', 'หน่วย', 'จำนวนครั้ง', 'เบิกล่าสุด'], rows: d.summary.map(function (s) { return [s.name, s.qty, s.unit, s.times, U.thShort(s.last)]; }) }; };
     const charts = [];
+    let drawSeq = 0, loadSeq = 0;
     // สรุปต่อวัสดุ: ส่วนงานที่เบิก + รายใบ (ผู้เบิก เลขที่ใบเบิก จำนวน วันที่) จากประวัติการรับ
     const matRow = function (s) {
       const key = s.name + '|' + s.unit;
@@ -66,6 +67,7 @@ App.view('dash', {
       if (summaryButton) summaryButton.onclick = function () { U.exportXlsx('สรุปการเบิก ' + d.dept_name + ' ปีงบ ' + d.fy + ' (ไม่มีรายละเอียดรายใบ)', [summarySheet()]); };
     };
     const drawStat = async function () {
+      const seq = drawSeq;
       const k = d.kpi;
       const st = k.by_status || {};
       U.$('#body').innerHTML = '<div class="kpis tint bento-metrics">' + Admin.kpi('จำนวนใบเบิก', U.n(k.req_count), 'รอจัดเตรียม ' + (st.PENDING_PREP || 0) + ' · พร้อมรับ ' + (st.READY || 0) + ' · จ่ายแล้ว ' + (st.ISSUED || 0) + ' · ยกเลิก ' + (st.CANCELLED || 0)) +
@@ -79,6 +81,7 @@ App.view('dash', {
         (d.can_value && d.by_cat && d.by_cat.length ? '<div class="card"><h3>มูลค่าเบิกจ่ายตามหมวด (บาท)</h3><div class="chartbox"><canvas id="c4"></canvas></div></div>' : '') +
         '<p class="small muted">ตัวเลขทั้งหมดคำนวณจากบัญชีความเคลื่อนไหวและใบเบิก ไม่มีการกรอกยอดสรุปเอง · แดชบอร์ดเต็ม (ABC ผู้จำหน่าย ส่งออก PDF) อยู่ในเฟส 3</p>';
       try { await U.loadScript('assets/vendor/chart.umd.js'); } catch (e) { return; }
+      if (!el.isConnected || seq !== drawSeq) return;
       Chart.defaults.font.family = "'NotoThai', sans-serif";
       Chart.defaults.color = '#33455F';
       const navy = '#173B66', gold = '#C6A15B';
@@ -94,13 +97,19 @@ App.view('dash', {
         options: { maintainAspectRatio: false, plugins: { legend: { display: false } } } }));
     };
     const draw = function () {
+      drawSeq++;
       charts.splice(0).forEach(function (c) { c.destroy(); });
       U.$$('#tab button').forEach(function (b) { b.classList.toggle('on', b.dataset.t === F.tab); });
       if (F.tab === 'hist') drawHist(); else drawStat();
     };
     const load = async function () {
+      const seq = ++loadSeq;
       U.$('#body').innerHTML = '<div class="skel"></div><div class="skel"></div>';
-      try { d = await API.call('dashboard', { dept_id: F.dept, fy: F.fy }); draw(); } catch (e) { U.$('#body').innerHTML = App.errorBox(e); }
+      try {
+        const result = await API.call('dashboard', { dept_id: F.dept, fy: F.fy });
+        if (!el.isConnected || seq !== loadSeq) return;
+        d = result; draw();
+      } catch (e) { if (el.isConnected && seq === loadSeq) el.querySelector('#body').innerHTML = App.errorBox(e); }
     };
     U.$('#dp').onchange = function () { F.dept = this.value; load(); };
     U.$('#fy').onchange = function () { F.fy = Number(this.value); load(); };

@@ -70,7 +70,7 @@ const Officer = (function () {
     if (nt) nt.onclick = function () { Notification.requestPermission().then(function () { nt.parentNode.remove(); }); };
     const previewBox = el.querySelector('#q5');
     try {
-      const q = (await API.call('queue')).filter(function (r) { return r.status !== 'PENDING_APPROVAL'; }).slice(0, 5);
+      const q = (await Smooth.homeRead('queue')).filter(function (r) { return r.status !== 'PENDING_APPROVAL'; }).slice(0, 5);
       if (!el.isConnected || !el.contains(previewBox)) return;
       previewBox.innerHTML = q.length ? q.map(function (r) {
         return '<div class="row" style="padding:10px 0;border-bottom:1px solid var(--line-2)"><div><b>' + U.esc(r.req_no) + '</b>' + RW.urgentBadge(r) + ' <span class="muted small">' + U.esc(r.requester_name) + ' · ' + U.esc(r.dept_name) +

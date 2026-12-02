@@ -112,7 +112,9 @@ App.view('home', {
     };
     U.$$('.quick-add', el).forEach(function (x) { x.onclick = quickAdd; });
     let mine = [];
-    try { mine = await API.call('myRequests', { limit: 5 }); } catch (e) { U.$('#latest').innerHTML = App.errorBox(e); return; }
+    const latest = el.querySelector('#latest');
+    try { mine = await Smooth.homeRead('myRequests', { limit: 5 }); } catch (e) { if (el.isConnected) latest.innerHTML = App.errorBox(e); return; }
+    if (!el.isConnected || !el.contains(latest)) return;
     const active = mine.filter(function (r) { return ['PENDING_APPROVAL', 'PENDING_PREP', 'READY', 'RETURNED'].indexOf(r.status) >= 0; });
     if (active.length && U.$('#active')) U.$('#active').innerHTML = active.map(function (r) {
       return '<div class="card flow-card"><div class="row"><h3 style="margin:0">สถานะคำขอ ' + U.esc(r.req_no) + '</h3><span class="spacer"></span><a class="small" href="#/my">รายละเอียด</a></div>' +

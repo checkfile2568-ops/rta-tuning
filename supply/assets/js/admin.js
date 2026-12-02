@@ -15,11 +15,12 @@ const Admin = (function () {
       '<a class="card" href="#/backup" style="text-decoration:none"><h3>สำรองข้อมูล</h3><p class="muted small">สำรองทันที และตรวจสำเนาเทียบข้อมูลจริง</p></a>' +
       '<a class="card" href="#/reconcile" style="text-decoration:none"><h3>กระทบยอด</h3><p class="muted small">ตรวจยอดคงเหลือ ยอดจอง มูลค่า กับ ledger</p></a></nav>';
     try {
-      const d = await API.call('dashboard', { dept_id: 'ALL' });
-      U.$('#k').innerHTML = kpi('ใบเบิกปีงบนี้', U.n(d.kpi.req_count), 'ใบ') + kpi('รายการที่จ่าย', U.n(d.kpi.lines_issued), 'รายการ') +
+      const d = await Smooth.homeRead('dashboard', { dept_id: 'ALL' });
+      if (!el.isConnected) return;
+      el.querySelector('#k').innerHTML = kpi('ใบเบิกปีงบนี้', U.n(d.kpi.req_count), 'ใบ') + kpi('รายการที่จ่าย', U.n(d.kpi.lines_issued), 'รายการ') +
         (d.can_value ? kpi('มูลค่าเบิกจ่าย', U.money(d.kpi.value_issued), 'บาท') + kpi('มูลค่าคงคลัง', U.money(d.kpi.inventory_value), 'บาท · ' + U.n(d.kpi.inventory_items) + ' รายการ') : '') +
         kpi('คำขอค้างเกิน ' + d.kpi.lead_alert_days + ' วันทำการ', U.n(d.kpi.open_over_days), 'ใบ');
-    } catch (e) { U.$('#k').innerHTML = App.errorBox(e); }
+    } catch (e) { if (el.isConnected) el.querySelector('#k').innerHTML = App.errorBox(e); }
   }
   function kpi(t, v, s) { return '<div class="kpi"><small>' + U.esc(t) + '</small><b>' + v + '</b><span>' + U.esc(s || '') + '</span></div>'; }
   return { home: home, kpi: kpi };
