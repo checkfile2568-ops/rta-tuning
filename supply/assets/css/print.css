@@ -80,6 +80,7 @@
 .sheet.req .recv { width: max-content; max-width: 100%; margin: 18pt 0 0; text-align: center; line-height: 1.35; break-inside: avoid; page-break-inside: avoid; }
 .sheet.req .recv > div:first-child { text-align: left; }
 .sheet.req .sign small.fit { overflow: hidden; }
+.sheet.req .sign .nm { display: block; overflow: hidden; }   /* 1.15.2 ชื่อผู้ขอเบิก: ย่ออยู่บรรทัดเดียว */
 .sheet.req .pagefoot { position: absolute; left: 3cm; right: 2cm; bottom: 1cm; margin: 0; font-size: 13pt; }
 @media print {
   /* ข้อความซ้ายล่างและเลขหน้า พิมพ์ที่ขอบกระดาษทุกหน้าโดย print.js */
