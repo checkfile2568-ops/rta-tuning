@@ -86,8 +86,10 @@ const ReqText = (function () {
       'ผู้แก้': r.edited_name || '', 'เหตุผลแก้': r.edit_reason || '', 'ชื่อระบบ': U.APP_NAME, 'เวลาพิมพ์': U.thDateTime(new Date())
     };
   }
-  /** ใช้ประโยคแบบส่วนงานเมื่อบัญชีไม่ได้ใส่ตำแหน่ง และตั้งประโยคไว้ */
-  function introKey(r, T) { return !String(r.requester_position || '').trim() && String(T.intro_dept || '').trim() ? 'intro_dept' : 'intro'; }
+  /** บัญชีส่วนงาน = บัญชีที่ไม่ได้ใส่ตำแหน่ง */
+  function isDept(r) { return !String(r.requester_position || '').trim(); }
+  /** ใช้ประโยคแบบส่วนงานเมื่อเป็นบัญชีส่วนงาน และตั้งประโยคไว้ */
+  function introKey(r, T) { return isDept(r) && String(T.intro_dept || '').trim() ? 'intro_dept' : 'intro'; }
 
   /** ส่วนต่าง ๆ ของใบเบิก (HTML) — print.js ประกอบตามโครงเดิม */
   function parts(r, over) {
@@ -127,5 +129,5 @@ const ReqText = (function () {
     DEFS.forEach(function (d) { if (Object.prototype.hasOwnProperty.call(vals, d.k) && String(vals[d.k]) !== d.def) o[d.k] = String(vals[d.k]); });
     return o;
   }
-  return { FIELDS: FIELDS, DEFS: DEFS, BY: BY, texts: texts, saved: saved, parts: parts, validate: validate, diff: diff, fill: fill, plain: plain };
+  return { FIELDS: FIELDS, DEFS: DEFS, BY: BY, isDept: isDept, texts: texts, saved: saved, parts: parts, validate: validate, diff: diff, fill: fill, plain: plain };
 })();
