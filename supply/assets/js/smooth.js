@@ -139,9 +139,9 @@ const Smooth = (function () {
       if (media.removeEventListener) media.removeEventListener('change', reduced);
     };
   }
-  function routeLoading(el) {
+  function routeLoading(el, login) {
     if (!el) return function () {};
-    const finish = beginLoading('กำลังโหลดข้อมูล');
+    const finish = beginLoading('กำลังโหลดข้อมูล', login);
     el.setAttribute('aria-busy', 'true');
     return function () { finish(); el.removeAttribute('aria-busy'); };
   }

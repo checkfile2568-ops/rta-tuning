@@ -65,8 +65,9 @@ test('home render is awaited and summary animations begin only after its data is
   app.App.view('home',{title:'หน้าแรก',render:async el=>{el.innerHTML='<div class="kpi"><b>337</b></div>';await new Promise(r=>release=r)}});
   e.Smooth.loginLoading('กำลังเตรียมหน้าแรก');[...e.timers.values()].find(t=>t.ms===180).fn();
   const work=app.App.afterLogin({...me('USER'),counts:{}},{materials:[],units:[],categories:[]}).then(()=>complete=true);
-  await Promise.resolve();assert.equal(complete,false);assert.equal(e.document.querySelector('#app-load').hidden,false);assert.equal(e.document.querySelector('.metric-face'),null);
+  await Promise.resolve();assert.equal(complete,false);assert.equal(e.document.querySelector('#app-load').hidden,false);assert.equal(e.document.querySelector('#app-load').classList.contains('is-login'),true);assert.equal(e.document.querySelector('.metric-face'),null);
   release();await work;assert.equal(complete,true);assert.equal(e.document.querySelector('#app-load').hidden,true);assert.ok(e.document.querySelector('.metric-face'));
+  app.App.view('dash',{title:'สถิติ',render:async el=>{el.innerHTML='สถิติ';await new Promise(r=>release=r)}});e.ctx.location.hash='#/dash';const next=app.App.render();assert.equal(e.document.querySelector('#app-load').classList.contains('is-login'),false);release();await next;
 });
 test('slow loading hint updates during a real wait and does not leak into later loading states',()=>{
   const e=fixture();e.Smooth.loginLoading('กำลังตรวจสอบ PIN');const stale=[...e.timers.values()].find(t=>t.ms===8000).fn;stale();assert.match(e.document.querySelector('.load-hint').textContent,/เซิร์ฟเวอร์/);e.Smooth.loginLoading('');e.Smooth.loginLoading('กำลังเตรียมหน้าแรก');stale();assert.equal(e.document.querySelector('.load-hint').textContent,'กรุณารอสักครู่');e.Smooth.loginLoading('');assert.equal(e.document.querySelector('#app-load').hidden,true);
