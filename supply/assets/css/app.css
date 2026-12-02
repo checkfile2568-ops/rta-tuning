@@ -994,3 +994,15 @@ span.nw, small.nw, .mhead b .nw, .brand .nw, .nav a .nw { display: inline !impor
 @media (max-height: 430px) { .premium-load-card { padding: 16px 20px; }.load-sculpture { height: 98px; margin-bottom: 4px; }.load-orbit.outer { inset-block: 0 7px; }.load-orbit.inner { inset-block: 15px 23px; }.load-pearl { top: 33px; }.premium-load .load-word { font-size: 1.65rem; } }
 @media (prefers-reduced-motion: reduce) { .premium-load-card, .load-orbit.outer, .load-orbit.inner { animation: none; }.load-orbit.outer { transform: rotateX(58deg) rotateY(-18deg); }.load-orbit.inner { transform: rotateX(-35deg) rotateY(22deg); } }
 @media print { .premium-load { display: none !important; } }
+
+/* 1.18.2 · Compact transparent loader only while entering PIN/signing in. */
+.premium-load.is-login { background: transparent; }
+.premium-load.is-login .premium-load-card { width: min(200px, 100%); padding: 0; border: 0; border-radius: 0; background: transparent; box-shadow: none; backdrop-filter: none; }
+.premium-load.is-login .load-sculpture { width: 100px; height: 80px; margin: 0 auto 8px; }
+.premium-load.is-login .load-orbit.outer { inset: 5px 10px 8px; border-width: 4px; }
+.premium-load.is-login .load-orbit.inner { inset: 16px 21px 20px; border-width: 3px; }
+.premium-load.is-login .load-pearl { top: 29px; left: 41px; width: 18px; height: 18px; }
+.premium-load.is-login .load-shadow { bottom: 2px; left: 21px; width: 58px; height: 8px; }
+.premium-load.is-login .load-word { margin-bottom: 5px; font-size: 1.2rem; }
+.premium-load.is-login .load-phase { font-size: .82rem; }
+.premium-load.is-login .load-hint { margin-top: 5px; font-size: .72rem; }

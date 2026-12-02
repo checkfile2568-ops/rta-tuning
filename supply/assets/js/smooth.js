@@ -26,8 +26,9 @@ const Smooth = (function () {
       '<b class="load-word" aria-hidden="true">Load</b><p class="load-phase"></p><p class="load-hint">กรุณารอสักครู่</p></div>';
     document.body.appendChild(panel); return panel;
   }
-  function beginLoading(phase) {
+  function beginLoading(phase, login) {
     const panel = loadPanel(), wasVisible = !panel.hidden;
+    panel.classList.toggle('is-login', !!login);
     if (currentLoad) currentLoad.cancel();
     const owner = { cancel: function () { clearTimeout(timer); clearTimeout(slowTimer); } };
     let timer, slowTimer;
@@ -51,7 +52,7 @@ const Smooth = (function () {
   function loginLoading(phase, ok) {
     if (!phase) { if (loginLoad) loginLoad(); loginLoad = null; return; }
     if (loginLoad && loginLoad.update(phase, ok)) return;
-    loginLoad = beginLoading(phase);
+    loginLoad = beginLoading(phase, true);
   }
   function context() { return [API.token(), API.scope(), API.epoch()].join('|'); }
   function prepareHome(me) {
