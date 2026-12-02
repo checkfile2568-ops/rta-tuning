@@ -71,36 +71,39 @@ const PrintDoc = (function () {
       .replace('class="pk-pgno"', 'class="pk-pgno pgno"').replace(/class="pk-fit"/g, 'class="pk-fit fit"');
   }
 
-  /** qr = SVG จาก U.qrSvg(U.reqLink(req_id)) — ว่างได้ */
-  function reqSheet(r, qr) {
-    const tpl = pkTpl('supply.req');
+  /** qr = SVG จาก U.qrSvg(U.reqLink(req_id)) — ว่างได้ · over = ข้อความทดลอง (หน้าแก้ข้อความใบเบิก) */
+  function reqSheet(r, qr, over) {
+    const tpl = over ? null : pkTpl('supply.req');
     if (tpl) { try { return pkReq(r, qr, tpl); } catch (e) { /* แม่แบบมีปัญหา → ใช้แบบเดิม */ } }
     const rows = r.items.map(function (i, n) {
       return '<tr><td class="c">' + (n + 1) + '</td><td>' + U.esc(i.name) + '</td><td class="c">' + U.esc(i.unit_name) + '</td><td class="c">' + U.n(i.qty_req) + '</td><td class="c">' + (i.qty_approved !== null && i.qty_approved !== undefined ? U.n(i.qty_approved) : '') + '</td>' +
         '<td class="c">' + (i.qty_issued !== null && i.qty_issued !== undefined ? U.n(i.qty_issued - (i.qty_returned || 0)) : '') + '</td><td>' + (i.qty_returned ? 'จ่าย ' + U.n(i.qty_issued) + ' คืน/แก้ ' + U.n(i.qty_returned) : '') + '</td></tr>';
     });
     while (rows.length < 8) rows.push('<tr><td>&nbsp;</td><td></td><td></td><td></td><td></td><td></td><td></td></tr>');
+    // 1.15.0 ถ้อยคำมาจาก ReqText (ตั้งค่าได้) · ตารางและโครงหน้าคงเดิม · over = ค่าทดลองจากหน้าแก้ข้อความ
+    const X = ReqText.parts(r, over);
     return '<div class="sheet req">' +
       (API.scope() ? '<div style="border:2px solid #a66b00;text-align:center;font-weight:bold;padding:6px">ข้อมูลตัวอย่างสำหรับฝึกใช้งาน — ห้ามใช้เป็นเอกสารเบิกจ่ายจริง</div>' : '') +
       (!API.scope() && App.S.me && App.S.me.realTrial && App.S.me.realTrial.active ? '<div style="border:2px solid #bf6230;text-align:center;font-weight:bold;padding:6px">รอบทดสอบบนฐานข้อมูลจริง</div>' : '') +
-      '<div class="head"><div class="seal"><img src="assets/img/court-seal.webp" alt="ตราศาลจังหวัดลพบุรี"></div><div><h1>ใบเบิกวัสดุ</h1><p class="org">' + U.esc(r.org_name || App.S.cfg.org_name || 'ศาลจังหวัดลพบุรี') + '</p></div>' +
-      '<div class="qr">' + (qr ? qr + '<small>สแกนเปิดใบนี้</small>' : '') + '</div></div>' +
-      '<div class="meta"><span>ใบเบิกวัสดุ <b>' + U.esc(r.dept_name || '-') + '</b></span><span>เลขที่ <b>' + U.esc(r.req_no) + '</b></span></div>' +
-      '<div class="meta"><span></span><span>วันที่ ' + U.thDate(r.created_at) + '</span></div>' +
-      '<p class="indent">ข้าพเจ้า ' + U.esc(r.requester_name) + ' ตำแหน่ง ' + U.esc(r.requester_position || '-') + ' ' +
-      'มีความประสงค์ขอเบิกวัสดุตามรายการต่อไปนี้ เพื่อ' + U.esc(r.purpose || 'ใช้ในราชการ') + '</p>' +
+      '<div class="head"><div class="seal"><img src="assets/img/court-seal.webp" alt="ตราศาลจังหวัดลพบุรี"></div><div><h1>' + X.title + '</h1><p class="org">' + X.org + '</p></div>' +
+      '<div class="qr">' + (qr ? qr + (X.qr ? '<small>' + X.qr + '</small>' : '') : '') + '</div></div>' +
+      '<div class="meta"><span>' + X.meta_left + '</span><span>' + X.meta_no + '</span></div>' +
+      '<div class="meta"><span></span><span>' + X.meta_date + '</span></div>' +
+      '<p class="indent">' + X.intro + '</p>' +
       '<table><thead><tr><th style="width:7%">ลำดับ</th><th>รายการ</th><th style="width:10%">หน่วยนับ</th><th style="width:10%">จำนวน<br>ที่ขอ</th><th style="width:10%">จำนวน<br>อนุมัติ</th><th style="width:10%">จำนวน<br>จ่ายจริง</th><th style="width:13%">หมายเหตุ</th></tr></thead>' +
       '<tbody>' + rows.join('') + '</tbody></table>' +
-      '<p style="font-size:14pt">รวมจ่ายจริงตามหน่วย: ' + U.quantityTotals(r.items, 'qty_issued') + '</p>' +
+      (X.total ? '<p style="font-size:14pt">' + X.total + '</p>' : '') +
       '<div class="sign">' +
-      '<div>ลงชื่อ' + dots + '<br>ผู้ขอเบิก<br>(' + U.esc(r.requester_name) + ')<small class="fit">' + U.esc(r.requester_position || '') + '</small><small>วันที่ ' + d(r.created_at) + '</small></div>' +
-      '<div>' + (r.approval_valid ? 'อนุมัติผ่านระบบ' : 'ลงชื่อ' + dots) + '<br>ผู้อนุมัติจ่ายวัสดุ<br>(' + (r.approval_valid ? U.esc(r.approved_by_name) : dots) + ')<small class="fit">' + U.esc(r.approval_valid ? r.approved_position || '' : '') + '</small><small>' + (r.approval_valid ? U.thDateTime(r.approved_at) : 'ยังไม่อนุมัติ') + '</small></div>' +
-      '<div>ลงชื่อ' + dots + '<br>เจ้าหน้าที่พัสดุ<br>(' + (r.issuer_name ? U.esc(r.issuer_name) : dots) + ')<small>&nbsp;</small><small>วันที่ ' + d(r.issued_at) + '</small></div></div>' +
-      '<div class="recv"><div>ได้รับวัสดุตามรายการข้างต้นถูกต้องครบถ้วนแล้ว</div><div>ลงชื่อ' + dots + 'ผู้รับวัสดุ</div>' +
-      '<div>(' + (r.receiver_name ? U.esc(r.receiver_name) : dots) + ')</div><div>วันที่ ' + d(r.issued_at) + '</div></div>' +
-      (r.edit_count ? '<p style="font-size:14pt">หมายเหตุ: แก้ไขจำนวนที่จ่าย ' + r.edit_count + ' ครั้ง ล่าสุด ' + U.thDateTime(r.edited_at) + ' โดย ' + U.esc(r.edited_name) + ' เหตุผล ' + U.esc(r.edit_reason) + '</p>' : '') +
-      '<div class="foot pagefoot"><span>' + U.esc(stamp()) + '</span><span class="pgno"></span></div></div>';
+      '<div>' + X.sign1 + '<br>(' + U.esc(r.requester_name) + ')<small class="fit">' + U.esc(r.requester_position || '') + '</small><small>' + X.date1 + '</small></div>' +
+      '<div>' + X.sign2 + '<br>(' + (r.approval_valid ? U.esc(r.approved_by_name) : dots) + ')<small class="fit">' + U.esc(r.approval_valid ? r.approved_position || '' : '') + '</small><small>' + X.date2 + '</small></div>' +
+      '<div>' + X.sign3 + '<br>(' + (r.issuer_name ? U.esc(r.issuer_name) : dots) + ')<small>&nbsp;</small><small>' + X.date3 + '</small></div></div>' +
+      '<div class="recv"><div>' + X.recv_title + '</div><div>' + X.recv_line + '</div>' +
+      '<div>(' + (r.receiver_name ? U.esc(r.receiver_name) : dots) + ')</div><div>' + X.recv_date + '</div></div>' +
+      (X.edit_note ? '<p style="font-size:14pt">' + X.edit_note + '</p>' : '') +
+      '<div class="foot pagefoot"><span>' + X.foot + '</span><span class="pgno"></span></div></div>';
   }
+  /** ข้อความซ้ายล่างตอนพิมพ์ใบเบิกจริง (ตามข้อความที่ตั้ง) */
+  function slipStamp(r) { return r ? ReqText.parts(r).stamp : ReqText.plain(ReqText.texts().foot, { 'ชื่อระบบ': U.APP_NAME, 'เวลาพิมพ์': U.thDateTime(new Date()) }); }
   /** ใบจัดเตรียมวัสดุรวม: รวมรายการจากหลายใบ เรียงตามหมวด → รหัส · มีช่องติ๊กและจำนวนแยกตามใบ */
   function pickSheet(reqs) {
     const S = App.S;
@@ -163,7 +166,7 @@ const PrintDoc = (function () {
       .then(function () { setTimeout(function () { window.print(); }, 50); });
   }
   return { reqSheet: reqSheet, pickSheet: pickSheet, print: print, pagesOf: pagesOf, fitText: fitText, OFFICIAL: OFFICIAL, stamp: stamp,
-           loadTemplates: loadTemplates, slipMargins: slipMargins };
+           loadTemplates: loadTemplates, slipMargins: slipMargins, slipStamp: slipStamp };
 })();
 
 App.view('print', {
@@ -171,7 +174,7 @@ App.view('print', {
   render: async function (el, params) {
     el.innerHTML = '<div class="page-h row noprint"><div><h1>ใบเบิกวัสดุ</h1><p>ตรวจตัวอย่างก่อนพิมพ์ · บันทึกเป็น PDF ได้จากหน้าต่างพิมพ์</p></div><span class="spacer"></span>' +
       '<button class="btn" onclick="history.back()">กลับ</button><button class="btn primary lg" id="pr">' + ICON('print') + 'พิมพ์ / บันทึก PDF</button></div><div class="print-preview" id="pv"><div class="skel"></div></div>';
-    let html = '', margin = App.S.cfg.print_margin_cm || 2, landscape = false, slip = false;
+    let html = '', margin = App.S.cfg.print_margin_cm || 2, landscape = false, slip = false, one = null;
     if (params[0] === 'monthly') {
       const M = App.S.forms.monthlyPrint;
       if (!M || !M.rep) { location.replace('#/monthly'); return; }
@@ -202,7 +205,13 @@ App.view('print', {
       const both = await Promise.all([API.call('getRequest', { req_id: params[0] }), PrintDoc.loadTemplates()]);
       const r = both[0];
       html = PrintDoc.reqSheet(r, await U.qrSvg(U.reqLink(r.req_id)));
-      slip = true;
+      slip = true; one = r;
+    }
+    if (slip && ReqTextEdit.canEdit()) {
+      const b = document.createElement('a');
+      b.className = 'btn'; b.id = 'rt-edit'; b.href = '#/reqtext' + (one ? '/' + encodeURIComponent(one.req_id) : '');
+      b.innerHTML = ICON('edit') + 'แก้ข้อความใบเบิก';
+      U.$('#pr').parentNode.insertBefore(b, U.$('#pr'));
     }
     const pv = U.$('#pv');
     pv.innerHTML = html;
@@ -238,7 +247,7 @@ App.view('print', {
       // พิมพ์จากหน้าตัวอย่างที่ปรับขนาดตัวอักษรแล้ว (ตัดการย่อขนาดหน้าจอออก)
       const clone = pv.cloneNode(true);
       Array.prototype.forEach.call(clone.querySelectorAll('.sheet'), function (sh) { sh.style.transform = ''; sh.style.marginBottom = ''; });
-      PrintDoc.print(clone.innerHTML, margin, landscape, { margins: margins, pages: n, stamp: slip ? PrintDoc.stamp() : '' });
+      PrintDoc.print(clone.innerHTML, margin, landscape, { margins: margins, pages: n, stamp: slip ? PrintDoc.slipStamp(one) : '' });
     };
   }
 });

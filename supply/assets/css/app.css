@@ -930,3 +930,29 @@ span.nw, small.nw, .mhead b .nw, .brand .nw, .nav a .nw { display: inline !impor
   .clay-login .who > div { flex: 1 1 0; min-width: 0; }
   .clay-login .who #chg.switch-user { flex: 1 1 100%; justify-content: center; min-height: 40px; }
 }
+
+/* 1.15.0 หน้าแก้ข้อความใบเบิก (#/reqtext) */
+.rt-tabs { display: none; margin-bottom: 12px; }
+.rt-wrap { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr); gap: 16px; align-items: start; }
+.rt-form h3 { margin: 18px 0 8px; }
+.rt-chips { display: flex; flex-wrap: nowrap; overflow-x: auto; gap: 6px; align-items: center; padding: 4px 0 10px; border-bottom: 1px solid var(--line); position: sticky; top: 0; background: #fff; z-index: 2; scrollbar-width: thin; }
+.rt-chips > * { flex: 0 0 auto; }
+.rt-tip { margin: 8px 0 0; }
+.rt-chips .chip { min-height: 32px; padding: 3px 10px; font-size: .88rem; }
+.rt-lab { display: flex; justify-content: space-between; gap: 8px; align-items: center; }
+.rt-reset { border: 0; background: none; color: var(--navy); font-size: .82rem; text-decoration: underline; cursor: pointer; padding: 0; font-weight: 500; }
+.rt-f.bad .input { border-color: var(--out); }
+.rt-err { color: var(--out); font-weight: 600; display: block; }
+.rt-pv { position: sticky; top: 12px; min-width: 0; max-height: calc(100vh - 110px); overflow-y: auto; overscroll-behavior: contain; }
+.rt-pvbar { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; }
+.rt-pvbar .seg button { min-height: 34px; padding: 3px 10px; }
+.rt-sheet { overflow: hidden; padding: 12px; }
+.rt-actions { position: sticky; bottom: 0; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; background: var(--bg); padding: 12px 0; margin-top: 14px; border-top: 1px solid var(--line); z-index: 3; }
+.rt-actions p { margin: 0; }
+@media (max-width: 1100px) {
+  .rt-tabs { display: inline-flex; }
+  .rt-wrap { grid-template-columns: minmax(0, 1fr); }
+  .rt-wrap[data-tab="edit"] .rt-pv, .rt-wrap[data-tab="pv"] .rt-form { display: none; }
+  .rt-pv { position: static; max-height: none; overflow: visible; }
+}
+@media (max-width: 860px) { .rt-actions { position: static; } .rt-chips { top: calc(70px + var(--safe-t, 0px)); } }
