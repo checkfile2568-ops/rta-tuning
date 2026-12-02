@@ -91,6 +91,7 @@ const PrintDoc = (function () {
     while (rows.length < 8) rows.push('<tr><td>&nbsp;</td><td></td><td></td><td></td><td></td><td></td><td></td></tr>');
     // 1.15.0 ถ้อยคำมาจาก ReqText (ตั้งค่าได้) · ตารางและโครงหน้าคงเดิม · over = ค่าทดลองจากหน้าแก้ข้อความ
     const X = ReqText.parts(r, over);
+    if (signed(r, 'APPR')) X.sign2 = X.sign1.split('<br>')[0] + '<br>' + X.sign2.split('<br>').slice(1).join('<br>');
     return '<div class="sheet req">' +
       (API.scope() ? '<div style="border:2px solid #a66b00;text-align:center;font-weight:bold;padding:6px">ข้อมูลตัวอย่างสำหรับฝึกใช้งาน — ห้ามใช้เป็นเอกสารเบิกจ่ายจริง</div>' : '') +
       (!API.scope() && App.S.me && App.S.me.realTrial && App.S.me.realTrial.active ? '<div style="border:2px solid #bf6230;text-align:center;font-weight:bold;padding:6px">รอบทดสอบบนฐานข้อมูลจริง</div>' : '') +

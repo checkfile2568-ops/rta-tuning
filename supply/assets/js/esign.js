@@ -109,8 +109,11 @@ const ESign = (function () {
     if ((r.sign_slots || []).indexOf(slot) < 0) throw new Error('ไม่มีสิทธิ์ลงนามในช่องนี้');
     let saved = {};
     if (slot !== 'RECV') saved = await API.call('mySignature', { for_request: slot === 'REQ', req_id: reqId });
+    const deptRequest = slot === 'REQ' && (!String(r.requester_position || '').trim() || String(r.requester_position).trim() === '-');
+    const displayName = slot === 'RECV' ? r.receiver_name : slot === 'REQ' ? (deptRequest ? r.signer_name || saved.signer_name : r.requester_name) : slot === 'APPR' ? r.approved_by_name : r.issuer_name;
+    const displayPosition = slot === 'REQ' ? (deptRequest ? r.signer_position || saved.signer_position : r.requester_position) : slot === 'APPR' ? r.approved_position : saved.signer_position;
     const choice = await choose({ title: 'ลงนาม · ' + labels[slot], saved: saved.sig_png, receiver: slot === 'RECV',
-      signer_name: slot === 'RECV' ? r.receiver_name : saved.signer_name, signer_position: saved.signer_position });
+      signer_name: displayName, signer_position: slot === 'RECV' ? '' : displayPosition });
     if (!choice) return;
     try {
       await API.write('requestSign', Object.assign({ req_id: reqId, slot: slot, expected_hash: r.sign_content_hash }, choice));
@@ -131,7 +134,7 @@ const ESign = (function () {
   async function profile(container) {
     const card = document.createElement('div'); card.className = 'card';
     card.innerHTML = '<h3>ลายเซ็นของฉัน</h3><p class="small muted">ใช้กับบัญชีบุคคลและช่องผู้อนุมัติ/เจ้าหน้าที่พัสดุ · ยืนยัน PIN ทุกครั้งที่นำไปลงนาม</p><button class="btn" type="button">เซ็น / นำเข้าภาพ / ลบลายเซ็น</button>';
-    container.appendChild(card);
+    container.insertBefore(card, container.querySelector('#lo'));
     card.querySelector('button').onclick = async function () {
       try {
         const old = await API.call('mySignature');
