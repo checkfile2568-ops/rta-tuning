@@ -1,4 +1,4 @@
-/* 1.18.1 · Shared central 3D loader, authenticated home prefetch and summary counters. */
+/* 1.19.0 · Original PIN loading, gold menu borders, authenticated home prefetch and counters. */
 'use strict';
 const Smooth = (function () {
   let warm = null, stopMetrics = function () {};
