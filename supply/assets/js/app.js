@@ -134,7 +134,7 @@ const App = (function () {
   }
 
   let renderSeq = 0;
-  async function render(options) {
+  async function render() {
     const seq = ++renderSeq;
     const parts = (location.hash.replace(/^#\/?/, '') || 'home').split('/');
     let route = parts[0] || 'home';
@@ -144,7 +144,7 @@ const App = (function () {
     const v = views[route];
     document.title = (v.title || '') + ' · ' + U.APP_NAME;
     const el = $('#view');
-    const done = Smooth.routeLoading(el, !!(options && options.fromLogin && route === 'home'));
+    const done = Smooth.routeLoading(el, route);
     Smooth.metrics(null);
     window.scrollTo(0, 0);
     try { await v.render(el, parts.slice(1)); }
@@ -295,7 +295,7 @@ const App = (function () {
         try { history.replaceState(null, '', location.pathname + location.search + '#/home'); } catch (e) { location.hash = '#/home'; }
       }
     }
-    await render({ fromLogin: true });
+    await render();
     if ((S.user.role === 'OFFICER' || S.user.role === 'SUPPLY_HEAD') && typeof Officer !== 'undefined') Officer.watch();
     if ((S.user.role === 'USER' || S.user.role === 'HEAD') && typeof Track !== 'undefined') Track.watch();
     Outbox.resumeAll().then(function (r) {
@@ -487,7 +487,11 @@ const Login = (function () {
       '<input id="pinin" class="pin-input" inputmode="numeric" autocomplete="one-time-code" maxlength="4" aria-label="PIN 4 หลัก">' +
       '<div class="keypad" id="kp">' + [1, 2, 3, 4, 5, 6, 7, 8, 9].map(function (n) { return '<button data-k="' + n + '">' + n + '</button>'; }).join('') +
       '<button class="fn clr" data-k="clr">ล้าง</button><button data-k="0">0</button><button class="fn del" data-k="del" aria-label="ลบตัวเลขล่าสุด"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5h10a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H9l-6-7z"/><path d="M12 9.5l5 5M17 9.5l-5 5"/></svg></button></div>' +
-      '</div>' +
+      '<div class="login-wait" id="login-wait" hidden role="status" aria-live="polite" aria-atomic="true"><div class="login-wait-card">' +
+      '<div class="wait-dots" aria-hidden="true"><i></i><i></i><i></i></div>' +
+      '<div class="wait-symbol" aria-hidden="true"><svg viewBox="0 0 64 64" fill="none"><path d="M12 22 20 10h24l8 12v30H12Z"/><path d="M12 22h40M27 10v22l5-3 5 3V10M36 41h9M36 46h9"/></svg></div>' +
+      '<h3>กำลังเข้าสู่ระบบ</h3><p class="wait-phase" id="login-wait-phase">กำลังตรวจสอบ PIN</p><p class="wait-hint" id="login-wait-hint">กรุณารอสักครู่</p>' +
+      '<div class="wait-shimmer" aria-hidden="true"><i></i></div></div></div></div>' +
       (overlayFor ? '' : '<p class="clay-help">ลืม PIN? ติดต่อผู้ดูแลระบบ</p>');
     if (overlayFor) { $('#reauth .box').innerHTML = html; }
     else mountLogin(html, 2);

@@ -40,9 +40,10 @@ test('reduced motion displays exact values immediately; leaving cancels old fram
 test('new asynchronous statistic cards are discovered without animating unrelated text',async()=>{
   const e=fixture({reduce:true}),root=e.document.querySelector('#root');e.Smooth.metrics(root);root.innerHTML='<div class="kpi"><b>12</b></div><b>99</b>';await Promise.resolve();await Promise.resolve();assert.equal(root.querySelectorAll('.metric-3d').length,1);
 });
-test('loading indicator is delayed, nonblocking, and canceled for fast navigation',()=>{
-  const e=fixture(),root=e.document.querySelector('#root');root.innerHTML='<main></main>';const main=root.querySelector('main');let done=e.Smooth.routeLoading(main);const status=e.document.querySelector('#app-load');assert.equal(status.hidden,true);assert.equal(main.getAttribute('aria-busy'),'true');assert.equal(status.querySelector('.load-word'),null);assert.equal(status.querySelector('.load-phase').classList.contains('sr-only'),true);assert.equal(status.querySelector('.load-hint').classList.contains('sr-only'),true);assert.equal(status.getAttribute('role'),'status');done();assert.equal(e.timers.size,0);assert.equal(main.hasAttribute('aria-busy'),false);
-  done=e.Smooth.routeLoading(main);[...e.timers.values()].find(t=>t.ms===180).fn();assert.equal(status.hidden,false);done();assert.equal(status.hidden,true);
+test('menu loading traces its frame immediately, clears busy on data readiness and never creates an overlay',()=>{
+  const e=fixture(),root=e.document.querySelector('#root');root.innerHTML='<main><section class="card">ข้อมูล</section></main>';const main=root.querySelector('main'),card=root.querySelector('.card');const done=e.Smooth.routeLoading(main);
+  assert.equal(main.getAttribute('aria-busy'),'true');assert.ok(card.querySelector('svg.gold-trace-line'));assert.equal(e.document.querySelector('#app-load'),null);assert.equal(e.document.querySelector('.load-orbit'),null);
+  done();assert.equal(main.hasAttribute('aria-busy'),false);assert.ok(card.querySelector('.gold-trace-line'));[...e.timers.values()].find(t=>t.ms<=850).fn();assert.equal(card.querySelector('.gold-trace-line'),null);
 });
 async function pin(e,value){const input=e.document.querySelector('#pinin');input.value=value;input.dispatchEvent(new e.window.Event('input'));for(let i=0;i<10;i++)await Promise.resolve()}
 test('wrong PIN does not prefetch private data and keeps the login retry available',async()=>{
@@ -55,22 +56,25 @@ test('public home assets are prefetched once without reading private data, and r
   const e=fixture();e.Smooth.prepareAssets();e.Smooth.prepareAssets();assert.equal(e.calls.length,0);assert.equal(e.timers.size,1);[...e.timers.values()][0].fn();assert.equal(e.document.querySelectorAll('link[data-home-prefetch]').length,1);assert.equal(e.document.querySelector('link').getAttribute('href'),'assets/vendor/chart.umd.js');
   const reduced=fixture();reduced.ctx.navigator.connection={saveData:true};reduced.Smooth.prepareAssets();assert.equal(reduced.timers.size,0);assert.equal(reduced.calls.length,0);
 });
-test('one central loader survives root replacement; an old request cannot hide the new request',()=>{
-  const e=fixture(),root=e.document.querySelector('#root');root.innerHTML='<main></main>';e.Smooth.loginLoading('กำลังตรวจสอบ PIN');[...e.timers.values()].find(t=>t.ms===180).fn();const panel=e.document.querySelector('#app-load');assert.equal(panel.hidden,false);
-  root.innerHTML='<main>หน้าใหม่</main>';const done=e.Smooth.routeLoading(root.querySelector('main'));e.Smooth.loginLoading('');assert.equal(panel.hidden,false);assert.equal(e.document.querySelectorAll('#app-load').length,1);done();assert.equal(panel.hidden,true);
-  const first=e.Smooth.routeLoading(root.querySelector('main')),second=e.Smooth.routeLoading(root.querySelector('main'));[...e.timers.values()].find(t=>t.ms===180).fn();first();assert.equal(panel.hidden,false);second();assert.equal(panel.hidden,true);
+test('late route completion cannot remove the gold frame of a newer navigation',()=>{
+  const e=fixture(),root=e.document.querySelector('#root');root.innerHTML='<main><section class="card">ข้อมูล</section></main>';const main=root.querySelector('main'),card=root.querySelector('.card');
+  const first=e.Smooth.routeLoading(main),second=e.Smooth.routeLoading(main);first();assert.equal(main.getAttribute('aria-busy'),'true');assert.equal(card.querySelectorAll('.gold-trace-line').length,1);second();assert.equal(main.hasAttribute('aria-busy'),false);
 });
-test('home render is awaited and summary animations begin only after its data is ready',async()=>{
-  const e=fixture(),app=e.app();let release,complete=false;
-  app.App.view('home',{title:'หน้าแรก',render:async el=>{el.innerHTML='<div class="kpi"><b>337</b></div>';await new Promise(r=>release=r)}});
-  e.Smooth.loginLoading('กำลังเตรียมหน้าแรก');[...e.timers.values()].find(t=>t.ms===180).fn();
-  const work=app.App.afterLogin({...me('USER'),counts:{}},{materials:[],units:[],categories:[]}).then(()=>complete=true);
-  await Promise.resolve();assert.equal(complete,false);assert.equal(e.document.querySelector('#app-load').hidden,false);assert.equal(e.document.querySelector('#app-load').classList.contains('is-login'),true);assert.equal(e.document.querySelector('.metric-face'),null);
-  release();await work;assert.equal(complete,true);assert.equal(e.document.querySelector('#app-load').hidden,true);assert.ok(e.document.querySelector('.metric-face'));
-  app.App.view('dash',{title:'สถิติ',render:async el=>{el.innerHTML='สถิติ';await new Promise(r=>release=r)}});e.ctx.location.hash='#/dash';const next=app.App.render();assert.equal(e.document.querySelector('#app-load').classList.contains('is-login'),false);release();await next;
+test('PIN keeps its original in-form loading; home data is awaited before animating metrics',async()=>{
+  const e=fixture(),app=e.app();e.Store.ls.set('last_acct',{code:'SAMPLE',name:'ผู้ใช้ทดสอบ'});app.Login.show();e.Smooth.loginLoading('กำลังเตรียมหน้าแรก');const pinPanel=e.document.querySelector('#login-wait');assert.equal(pinPanel.hidden,false);assert.ok(pinPanel.closest('#pin-stage'));assert.ok(pinPanel.querySelector('.wait-dots'));assert.ok(pinPanel.querySelector('.wait-shimmer'));
+  let release,complete=false;app.App.view('home',{title:'หน้าแรก',render:async el=>{el.innerHTML='<section class="card"><div class="kpi"><b>337</b></div></section>';await new Promise(r=>release=r)}});
+  const work=app.App.afterLogin({...me('USER'),counts:{}},{materials:[],units:[],categories:[]}).then(()=>complete=true);await Promise.resolve();assert.equal(complete,false);assert.equal(pinPanel.isConnected,false);assert.equal(e.document.querySelector('#view').getAttribute('aria-busy'),'true');assert.equal(e.document.querySelector('.metric-face'),null);
+  release();await work;assert.equal(complete,true);assert.equal(e.document.querySelector('#view').hasAttribute('aria-busy'),false);assert.ok(e.document.querySelector('.metric-face'));assert.equal(e.document.querySelector('#app-load'),null);
 });
-test('slow loading hint updates during a real wait and does not leak into later loading states',()=>{
-  const e=fixture();e.Smooth.loginLoading('กำลังตรวจสอบ PIN');const stale=[...e.timers.values()].find(t=>t.ms===8000).fn;stale();assert.match(e.document.querySelector('.load-hint').textContent,/เซิร์ฟเวอร์/);e.Smooth.loginLoading('');e.Smooth.loginLoading('กำลังเตรียมหน้าแรก');stale();assert.equal(e.document.querySelector('.load-hint').textContent,'กรุณารอสักครู่');e.Smooth.loginLoading('');assert.equal(e.document.querySelector('#app-load').hidden,true);
+test('slow PIN hint is confined to its current phase and clears when returning to the keypad',()=>{
+  const e=fixture(),app=e.app();e.Store.ls.set('last_acct',{code:'SAMPLE',name:'ผู้ใช้ทดสอบ'});app.Login.show();e.Smooth.loginLoading('กำลังตรวจสอบ PIN');const stale=[...e.timers.values()].find(t=>t.ms===8000).fn;stale();assert.match(e.document.querySelector('#login-wait-hint').textContent,/เซิร์ฟเวอร์/);e.Smooth.loginLoading('');assert.equal(e.document.querySelector('#login-wait').hidden,true);e.Smooth.loginLoading('กำลังเตรียมหน้าแรก');stale();assert.equal(e.document.querySelector('#login-wait-hint').textContent,'กรุณารอสักครู่');e.Smooth.loginLoading('PIN ถูกต้อง',true);assert.ok(e.document.querySelector('.pin-ok-mark'));e.Smooth.loginLoading('');assert.equal(e.document.querySelector('#login-wait').hidden,true);
+});
+test('menu border preserves children and positioning; stale cleanup never removes a newer trace',()=>{
+  const e=fixture(),root=e.document.querySelector('#root');root.innerHTML='<a href="#/dash" style="position:relative"><input value="29">สถิติ</a>';const link=root.querySelector('a'),first=e.Smooth.traceMenu(link),second=e.Smooth.traceMenu(link);first();assert.equal(link.querySelectorAll('.gold-trace-line').length,1);assert.equal(link.querySelector('input').value,'29');assert.equal(link.querySelector('svg').getAttribute('aria-hidden'),'true');second();assert.equal(link.querySelector('.gold-trace-line'),null);assert.equal(link.style.position,'relative');
+});
+test('click feedback covers menu links and tab buttons but ignores external links and modified clicks',()=>{
+  const e=fixture(),root=e.document.querySelector('#root');root.innerHTML='<a href="#/dash">สถิติ</a><a href="https://example.com">อื่น</a><div class="seg"><button>สรุป</button></div>';
+  const links=root.querySelectorAll('a');let event=new e.window.Event('click',{bubbles:true});event.ctrlKey=true;links[0].dispatchEvent(event);assert.equal(root.querySelector('.gold-trace-line'),null);links[1].dispatchEvent(new e.window.Event('click',{bubbles:true}));assert.equal(root.querySelector('.gold-trace-line'),null);links[0].dispatchEvent(new e.window.Event('click',{bubbles:true}));root.querySelector('button').dispatchEvent(new e.window.Event('click',{bubbles:true}));assert.equal(root.querySelectorAll('.gold-trace-line').length,2);
 });
 test('required PIN changes do not start private bootstrap requests',async()=>{
   const e=fixture(),app=e.app();e.Store.ls.set('last_acct',{code:'SAMPLE',name:'ผู้ใช้ทดสอบ'});e.API.call=async(a)=>{e.calls.push([a]);return{token:'temporary',user:{name:'ผู้ใช้ทดสอบ'},mustChangePin:true,pinChangeAllowed:false}};app.Login.show();await pin(e,'2468');assert.deepEqual(e.calls.map(x=>x[0]),['login']);

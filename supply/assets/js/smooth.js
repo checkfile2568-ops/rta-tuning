@@ -1,8 +1,9 @@
-/* 1.18.1 · Shared central 3D loader, authenticated home prefetch and summary counters. */
+/* 1.19.0 · Original PIN loading, gold menu borders, authenticated home prefetch and counters. */
 'use strict';
 const Smooth = (function () {
   let warm = null, stopMetrics = function () {};
-  let assetWarm = false, currentLoad = null, loginLoad = null;
+  let assetWarm = false, currentRoute = null, loginTimer = null, loginPhase = 0;
+  const traces = new WeakMap();
   function prepareAssets() {
     if (assetWarm) return;
     assetWarm = true;
@@ -17,42 +18,53 @@ const Smooth = (function () {
     if (window.requestIdleCallback) window.requestIdleCallback(prepare, { timeout: 2000 });
     else setTimeout(prepare, 1200);
   }
-  function loadPanel() {
-    let panel = document.getElementById('app-load');
-    if (panel) return panel;
-    panel = document.createElement('div'); panel.id = 'app-load'; panel.className = 'premium-load'; panel.hidden = true;
-    panel.setAttribute('role', 'status'); panel.setAttribute('aria-live', 'polite'); panel.setAttribute('aria-atomic', 'true');
-    panel.innerHTML = '<div class="premium-load-card"><div class="load-sculpture" aria-hidden="true"><i class="load-orbit outer"></i><i class="load-orbit inner"></i><i class="load-pearl"></i><i class="load-shadow"></i></div>' +
-      '<p class="load-phase sr-only"></p><p class="load-hint sr-only">กรุณารอสักครู่</p></div>';
-    document.body.appendChild(panel); return panel;
-  }
-  function beginLoading(phase, login) {
-    const panel = loadPanel(), wasVisible = !panel.hidden;
-    panel.classList.toggle('is-login', !!login);
-    if (currentLoad) currentLoad.cancel();
-    const owner = { cancel: function () { clearTimeout(timer); clearTimeout(slowTimer); } };
-    let timer, slowTimer;
-    currentLoad = owner;
-    function update(text, ok) {
-      if (currentLoad !== owner) return false;
-      panel.querySelector('.load-phase').textContent = text;
-      panel.classList.toggle('is-ok', !!ok); return true;
-    }
-    panel.querySelector('.load-hint').textContent = 'กรุณารอสักครู่'; update(phase);
-    const show = function () { if (currentLoad === owner) panel.hidden = false; };
-    if (wasVisible) show(); else timer = setTimeout(show, 180);
-    slowTimer = setTimeout(function () { if (currentLoad === owner) panel.querySelector('.load-hint').textContent = 'กำลังรอการตอบกลับจากเซิร์ฟเวอร์…'; }, 8000);
-    const finish = function () {
-      owner.cancel();
-      if (currentLoad !== owner) return;
-      currentLoad = null; panel.hidden = true; panel.classList.remove('is-ok');
+  function traceMenu(el) {
+    if (!el) return function () {};
+    if (traces.has(el)) traces.get(el)();
+    const style = window.getComputedStyle ? window.getComputedStyle(el) : null;
+    const oldPosition = el.style.position;
+    const positioned = !style || style.position === 'static';
+    if (positioned) el.style.position = 'relative';
+    const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    svg.setAttribute('class', 'gold-trace-line'); svg.setAttribute('aria-hidden', 'true'); svg.setAttribute('focusable', 'false');
+    const rect = document.createElementNS('http://www.w3.org/2000/svg', 'rect');
+    rect.setAttribute('x', '2'); rect.setAttribute('y', '2'); rect.setAttribute('pathLength', '100');
+    const size = function () {
+      const box = el.getBoundingClientRect ? el.getBoundingClientRect() : {};
+      rect.setAttribute('width', Math.max(0, (el.offsetWidth || box.width || 200) - 4));
+      rect.setAttribute('height', Math.max(0, (el.offsetHeight || box.height || 80) - 4));
+      const radius = style ? parseFloat(style.borderTopLeftRadius) : 12;
+      rect.setAttribute('rx', Math.max(0, (Number.isFinite(radius) ? radius : 12) - 2));
     };
-    finish.update = update; return finish;
+    svg.appendChild(rect); el.appendChild(svg); el.classList.add('gold-trace'); size();
+    const resize = window.ResizeObserver ? new window.ResizeObserver(size) : null;
+    if (resize) resize.observe(el);
+    const stop = function () {
+      if (traces.get(el) !== stop) return;
+      if (resize) resize.disconnect(); svg.remove(); el.classList.remove('gold-trace');
+      if (positioned && el.style.position === 'relative') el.style.position = oldPosition || '';
+      traces.delete(el);
+    };
+    traces.set(el, stop); return stop;
   }
+  // Immediate feedback on the menu/button that was actually activated, including keyboard clicks.
+  document.addEventListener('click', function (event) {
+    if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+    const link = event.target && event.target.closest ? event.target.closest('a[href^="#/"], .seg button, button[data-act="usermenu"], a[data-act="more"]') : null;
+    if (!link) return;
+    const stop = traceMenu(link); setTimeout(stop, 850);
+  }, true);
   function loginLoading(phase, ok) {
-    if (!phase) { if (loginLoad) loginLoad(); loginLoad = null; return; }
-    if (loginLoad && loginLoad.update(phase, ok)) return;
-    loginLoad = beginLoading(phase, true);
+    clearTimeout(loginTimer);
+    const seq = ++loginPhase;
+    const panel = document.getElementById('login-wait');
+    if (!panel) return;
+    panel.hidden = !phase;
+    if (!phase) return;
+    const text = panel.querySelector('#login-wait-phase'), hint = panel.querySelector('#login-wait-hint');
+    text.textContent = phase; text.classList.toggle('is-ok', !!ok); hint.textContent = 'กรุณารอสักครู่';
+    if (ok) { const mark = document.createElement('span'); mark.className = 'pin-ok-mark'; mark.setAttribute('aria-hidden', 'true'); text.prepend(mark); }
+    loginTimer = setTimeout(function () { if (seq === loginPhase && panel.isConnected && !panel.hidden) hint.textContent = 'กำลังรอการตอบกลับจากเซิร์ฟเวอร์…'; }, 8000);
   }
   function context() { return [API.token(), API.scope(), API.epoch()].join('|'); }
   function prepareHome(me) {
@@ -139,11 +151,32 @@ const Smooth = (function () {
       if (media.removeEventListener) media.removeEventListener('change', reduced);
     };
   }
-  function routeLoading(el, login) {
+  function routeLoading(el, route) {
     if (!el) return function () {};
-    const finish = beginLoading('กำลังโหลดข้อมูล', login);
+    if (currentRoute) currentRoute.cancel();
+    const stops = [], started = Date.now(); let frame = null, observer, timer;
+    const owner = { cancel: function () {
+      clearTimeout(timer); if (observer) observer.disconnect(); stops.splice(0).forEach(function (stop) { stop(); });
+      el.removeAttribute('aria-busy'); if (currentRoute === owner) currentRoute = null;
+    } };
+    currentRoute = owner;
     el.setAttribute('aria-busy', 'true');
-    return function () { finish(); el.removeAttribute('aria-busy'); };
+    if (typeof route === 'string' && /^[a-z0-9-]+$/i.test(route)) {
+      document.querySelectorAll('#nav a[data-nav="' + route + '"], .bnav a[href="#/' + route + '"]').forEach(function (link) { stops.push(traceMenu(link)); });
+    }
+    const attach = function () {
+      if (currentRoute !== owner || (frame && el.contains(frame))) return;
+      const box = el.querySelector('.bento-welcome, .card, .tablewrap');
+      if (box) { frame = box; stops.push(traceMenu(box)); }
+    };
+    attach();
+    if (window.MutationObserver) { observer = new MutationObserver(attach); observer.observe(el, { childList: true, subtree: true }); }
+    return function () {
+      if (currentRoute !== owner) return;
+      attach(); if (observer) observer.disconnect(); el.removeAttribute('aria-busy');
+      // Keep one brief circuit visible without delaying the screen or waiting for an animation.
+      timer = setTimeout(owner.cancel, Math.max(0, 850 - (Date.now() - started)));
+    };
   }
-  return { prepareAssets: prepareAssets, prepareHome: prepareHome, homeRead: homeRead, metrics: metrics, routeLoading: routeLoading, loginLoading: loginLoading };
+  return { prepareAssets: prepareAssets, prepareHome: prepareHome, homeRead: homeRead, metrics: metrics, traceMenu: traceMenu, routeLoading: routeLoading, loginLoading: loginLoading };
 })();
