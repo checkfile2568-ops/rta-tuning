@@ -1,4 +1,4 @@
-<!doctype html><html lang="th"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><base href="https://checkfile2568-ops.github.io/rta-tuning/supply/"><title>ตัวอย่างความลื่นไหล · ระบบวัสดุ 1.18.0</title><style>/* ระบบเบิกวัสดุ · app.css — พื้นสว่าง โทนกรมท่า-ทอง อ่านง่าย ใช้ได้ทั้งมือถือแนวตั้ง/แนวนอน แท็บเล็ต และคอมพิวเตอร์ */
+<!doctype html><html lang="th"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><base href="https://checkfile2568-ops.github.io/rta-tuning/supply/"><title>ตัวอย่าง Load 3D · ระบบวัสดุ 1.18.1</title><style>/* ระบบเบิกวัสดุ · app.css — พื้นสว่าง โทนกรมท่า-ทอง อ่านง่าย ใช้ได้ทั้งมือถือแนวตั้ง/แนวนอน แท็บเล็ต และคอมพิวเตอร์ */
 
 /* ---------- ฟอนต์ (ฝังใน repo — Noto Sans Thai สำหรับหน้าจอ, OFL) ---------- */
 @font-face { font-family: 'NotoThai'; font-weight: 400; font-display: swap; src: url(https://checkfile2568-ops.github.io/rta-tuning/supply/assets/fonts/noto-sans-thai-thai-400-normal.woff2) format('woff2'); unicode-range: U+02D7, U+0303, U+0331, U+0E01-0E5B, U+200C-200D, U+25CC; }
@@ -650,13 +650,10 @@ label.radio input, label.check input { width: 18px; height: 18px; flex: none; }
 
 /* หน้าเข้าสู่ระบบ: ข้อความกำลังค้นหาไม่มีกรอบ กระพริบ · "ค้นหาใหม่" เป็นลิงก์สีจาง */
 .acct-list.is-loading { border: 0; background: none; overflow: visible; }
-.search-spinner, .route-status i { display: inline-block; width: 17px; height: 17px; flex: 0 0 17px; border: 2px solid #b8c9df; border-top-color: #173b66; border-radius: 50%; animation: supply-load .8s linear infinite; vertical-align: middle; margin-right: 8px; }
-.route-status { position: fixed; z-index: 45; top: max(16px, env(safe-area-inset-top)); left: 50%; transform: translateX(-50%); display: flex; align-items: center; padding: 10px 18px; border: 1px solid #dce5ef; border-radius: 24px; background: #fffffff2; color: #173b66; box-shadow: 0 6px 24px #0e2a4d18; pointer-events: none; font-size: .85rem; }
-.route-status[hidden] { display: none; }
+.search-spinner { display: inline-block; width: 17px; height: 17px; flex: 0 0 17px; border: 2px solid #b8c9df; border-top-color: #173b66; border-radius: 50%; animation: supply-load .8s linear infinite; vertical-align: middle; margin-right: 8px; }
 .nav a:active, .bnav a:active { background: #dce8f7; }
 @keyframes supply-load { to { transform: rotate(360deg); } }
-@media (prefers-reduced-motion: reduce) { .search-spinner, .route-status i { animation: none; border-top-color: #173b66; } }
-@media print { .route-status { display: none !important; } }
+@media (prefers-reduced-motion: reduce) { .search-spinner { animation: none; border-top-color: #173b66; } }
 .acct-searching { padding: 8px 2px; color: #4a6386; font-weight: 600; animation: acct-blink 1.1s ease-in-out infinite; }
 @keyframes acct-blink { 0%, 100% { opacity: 1; } 50% { opacity: .25; } }
 .login .err-name:empty { min-height: 0; margin: 0; }
@@ -976,6 +973,28 @@ span.nw, small.nw, .mhead b .nw, .brand .nw, .nav a .nw { display: inline !impor
 .es-file input { position:absolute; inset:0; opacity:0; cursor:pointer; width:100%; }
 @media(max-width:600px) { .esign-modal .modal-actions { flex-wrap:wrap; } .es-tabs button { flex:1; white-space:normal; } }
 
+/* 1.18.1 · Shared Load sculpture: centered in the viewport, outside route/login containers. */
+.premium-load { position: fixed; inset: 0; z-index: 12000; display: grid; place-items: center; padding: max(20px, env(safe-area-inset-top)) 20px max(20px, env(safe-area-inset-bottom)); box-sizing: border-box; background: #f2f6fc70; pointer-events: none; }
+.premium-load[hidden] { display: none !important; }
+.premium-load-card { position: relative; width: min(300px, 100%); box-sizing: border-box; padding: 30px 24px 25px; border: 1px solid #ffffffed; border-radius: 32px; background: linear-gradient(145deg, #ffffffed, #edf3fde8); box-shadow: 0 22px 65px #102e5229, 0 4px 12px #102e520d, inset 0 2px 2px #fff; text-align: center; animation: load-arrive .18s ease-out both; }
+@supports (backdrop-filter: blur(6px)) { .premium-load-card { backdrop-filter: blur(6px); } }
+.load-sculpture { position: relative; width: 150px; height: 120px; margin: 0 auto 13px; perspective: 500px; isolation: isolate; }
+.load-orbit { position: absolute; display: block; border-radius: 50%; box-sizing: border-box; transform-style: preserve-3d; }
+.load-orbit.outer { inset: 7px 15px 13px; border: 6px solid #214b7c; border-top-color: #e2c37b; border-right-color: #91b3d7; box-shadow: 0 3px 0 #0b2348, inset 0 2px 0 #ffffffa1, 0 0 16px #b5d8ff55; animation: load-orbit 2.5s linear infinite; }
+.load-orbit.inner { inset: 24px 32px 30px; border: 4px solid #c8a45a; border-top-color: #fff2c7; border-left-color: #e2cda0; box-shadow: 0 2px 0 #9a762f, inset 0 1px 1px #fff; animation: load-orbit-inner 2s linear infinite; }
+.load-pearl { position: absolute; top: 43px; left: 61px; width: 28px; height: 28px; border-radius: 50%; background: radial-gradient(circle at 30% 25%, #fff 0%, #eff6ff 25%, #88aed5 65%, #173b66 100%); box-shadow: 0 4px 10px #173b6640, inset 0 1px 2px #fff; }
+.load-shadow { position: absolute; bottom: 3px; left: 31px; width: 88px; height: 12px; border-radius: 50%; background: radial-gradient(ellipse, #173b6635, #173b6600 72%); filter: blur(2px); z-index: -1; }
+.premium-load .load-word { display: block; margin: 0 0 8px; color: #173b66; font-size: 2rem; line-height: 1.2; letter-spacing: .09em; text-shadow: 0 1px 0 #fff, 0 2px 0 #bfcfe1, 0 4px 8px #173b6620; }
+.premium-load .load-phase { margin: 0; color: #253f61; font-size: .95rem; font-weight: 600; }
+.premium-load .load-hint { margin: 8px 0 0; color: #62748c; font-size: .78rem; line-height: 1.6; min-height: 1.6em; }
+.premium-load.is-ok .load-phase { color: #14704c; }
+@keyframes load-orbit { from { transform: rotateX(58deg) rotateY(-18deg) rotateZ(0); } to { transform: rotateX(58deg) rotateY(-18deg) rotateZ(360deg); } }
+@keyframes load-orbit-inner { from { transform: rotateX(-35deg) rotateY(22deg) rotateZ(360deg); } to { transform: rotateX(-35deg) rotateY(22deg) rotateZ(0); } }
+@keyframes load-arrive { from { opacity: 0; transform: translateY(5px) scale(.98); } to { opacity: 1; transform: none; } }
+@media (max-height: 430px) { .premium-load-card { padding: 16px 20px; }.load-sculpture { height: 98px; margin-bottom: 4px; }.load-orbit.outer { inset-block: 0 7px; }.load-orbit.inner { inset-block: 15px 23px; }.load-pearl { top: 33px; }.premium-load .load-word { font-size: 1.65rem; } }
+@media (prefers-reduced-motion: reduce) { .premium-load-card, .load-orbit.outer, .load-orbit.inner { animation: none; }.load-orbit.outer { transform: rotateX(58deg) rotateY(-18deg); }.load-orbit.inner { transform: rotateX(-35deg) rotateY(22deg); } }
+@media print { .premium-load { display: none !important; } }
+
 /* 1.18.0 · Summary numerals retain the original navy/gold theme. */
 .metric-3d { font-variant-numeric: tabular-nums; font-feature-settings: "tnum"; }
 .metric-3d > .metric-face, .kpi .metric-3d > .metric-face { font: inherit; line-height: inherit; letter-spacing: inherit; margin: 0; color: inherit; }
@@ -1276,8 +1295,8 @@ span.nw, small.nw, .mhead b .nw, .brand .nw, .nav a .nw { display: inline !impor
 @container (min-width: 720px) { .ye-kpis { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
 .ye-kpis .kpi b { white-space: nowrap; font-size: clamp(1.25rem, 5.4cqi, 2rem); }
 
-.demo-note{padding:10px 16px;background:#fff3cf;color:#173b66;text-align:center;font-size:14px;position:relative;z-index:50}.demo-note b{font-weight:700}</style></head><body><div class="demo-note"><b>ตัวอย่าง 1.18.0 · ข้อมูลจำลองทั้งหมด</b> — พิมพ์ชื่อ “ตัวอย่าง” แล้วเลือกชื่อ · PIN 2468 · ทดลองหน้าแรกและสถิติได้ · ไม่เชื่อมฐานข้อมูลจริง</div><div id="root"></div><script>
-window.APP_CONFIG={APP_NAME:'ระบบบริหารวัสดุสำนักงาน',VERSION:'1.18.0 · ตัวอย่าง'};
+.demo-note{padding:10px 16px;background:#fff3cf;color:#173b66;text-align:center;font-size:14px;position:relative;z-index:13000}.demo-note b{font-weight:700}.demo-note button{margin:5px;font-size:13px;padding:5px 10px}</style></head><body><div class="demo-note"><b>ตัวอย่าง 1.18.1 · ข้อมูลจำลองทั้งหมด</b> — พิมพ์ชื่อ “ตัวอย่าง” แล้วเลือกชื่อ · PIN 2468 · ไม่เชื่อมฐานข้อมูลจริง<br><button class="btn sm" id="demo-load">ดู Load 3D</button><button class="btn sm" id="demo-stop">ปิดตัวอย่างโหลด</button></div><div id="root"></div><script>
+window.APP_CONFIG={APP_NAME:'ระบบบริหารวัสดุสำนักงาน',VERSION:'1.18.1 · ตัวอย่าง'};
 const demoStore=new Map();
 const Store={ls:{get:(k,d)=>demoStore.has(k)?demoStore.get(k):d,set:(k,v)=>{demoStore.set(k,v);return true},del:k=>demoStore.delete(k)},get:async()=>null,set:()=>{},clearCatalogs:()=>{},resume:{take:()=>false,mark:()=>{}}};
 const Outbox={load:()=>{},pending:()=>[],resumeAll:async()=>[]};
@@ -1546,10 +1565,61 @@ const U = (function () {
   return U;
 })();
 
-/* 1.18.0 · Loading feedback, authenticated home prefetch and visible summary counters. */
+/* 1.18.1 · Shared central 3D loader, authenticated home prefetch and summary counters. */
 'use strict';
 const Smooth = (function () {
   let warm = null, stopMetrics = function () {};
+  let assetWarm = false, currentLoad = null, loginLoad = null;
+  function prepareAssets() {
+    if (assetWarm) return;
+    assetWarm = true;
+    const connection = navigator.connection;
+    if (connection && (connection.saveData || /(^|-)2g$/.test(connection.effectiveType || ''))) return;
+    const prepare = function () {
+      if (document.querySelector('link[data-home-prefetch]')) return;
+      const link = document.createElement('link');
+      link.rel = 'prefetch'; link.as = 'script'; link.href = 'https://checkfile2568-ops.github.io/rta-tuning/supply/assets/vendor/chart.umd.js';
+      link.setAttribute('data-home-prefetch', ''); document.head.appendChild(link);
+    };
+    if (window.requestIdleCallback) window.requestIdleCallback(prepare, { timeout: 2000 });
+    else setTimeout(prepare, 1200);
+  }
+  function loadPanel() {
+    let panel = document.getElementById('app-load');
+    if (panel) return panel;
+    panel = document.createElement('div'); panel.id = 'app-load'; panel.className = 'premium-load'; panel.hidden = true;
+    panel.setAttribute('role', 'status'); panel.setAttribute('aria-live', 'polite'); panel.setAttribute('aria-atomic', 'true');
+    panel.innerHTML = '<div class="premium-load-card"><div class="load-sculpture" aria-hidden="true"><i class="load-orbit outer"></i><i class="load-orbit inner"></i><i class="load-pearl"></i><i class="load-shadow"></i></div>' +
+      '<b class="load-word" aria-hidden="true">Load</b><p class="load-phase"></p><p class="load-hint">กรุณารอสักครู่</p></div>';
+    document.body.appendChild(panel); return panel;
+  }
+  function beginLoading(phase) {
+    const panel = loadPanel(), wasVisible = !panel.hidden;
+    if (currentLoad) currentLoad.cancel();
+    const owner = { cancel: function () { clearTimeout(timer); clearTimeout(slowTimer); } };
+    let timer, slowTimer;
+    currentLoad = owner;
+    function update(text, ok) {
+      if (currentLoad !== owner) return false;
+      panel.querySelector('.load-phase').textContent = text;
+      panel.classList.toggle('is-ok', !!ok); return true;
+    }
+    panel.querySelector('.load-hint').textContent = 'กรุณารอสักครู่'; update(phase);
+    const show = function () { if (currentLoad === owner) panel.hidden = false; };
+    if (wasVisible) show(); else timer = setTimeout(show, 180);
+    slowTimer = setTimeout(function () { if (currentLoad === owner) panel.querySelector('.load-hint').textContent = 'กำลังรอการตอบกลับจากเซิร์ฟเวอร์…'; }, 8000);
+    const finish = function () {
+      owner.cancel();
+      if (currentLoad !== owner) return;
+      currentLoad = null; panel.hidden = true; panel.classList.remove('is-ok');
+    };
+    finish.update = update; return finish;
+  }
+  function loginLoading(phase, ok) {
+    if (!phase) { if (loginLoad) loginLoad(); loginLoad = null; return; }
+    if (loginLoad && loginLoad.update(phase, ok)) return;
+    loginLoad = beginLoading(phase);
+  }
   function context() { return [API.token(), API.scope(), API.epoch()].join('|'); }
   function prepareHome(me) {
     warm = null;
@@ -1637,12 +1707,11 @@ const Smooth = (function () {
   }
   function routeLoading(el) {
     if (!el) return function () {};
-    const status = document.getElementById('route-status');
+    const finish = beginLoading('กำลังโหลดข้อมูล');
     el.setAttribute('aria-busy', 'true');
-    const timer = setTimeout(function () { if (el.isConnected && status) status.hidden = false; }, 180);
-    return function () { clearTimeout(timer); el.removeAttribute('aria-busy'); if (status) status.hidden = true; };
+    return function () { finish(); el.removeAttribute('aria-busy'); };
   }
-  return { prepareHome: prepareHome, homeRead: homeRead, metrics: metrics, routeLoading: routeLoading };
+  return { prepareAssets: prepareAssets, prepareHome: prepareHome, homeRead: homeRead, metrics: metrics, routeLoading: routeLoading, loginLoading: loginLoading };
 })();
 
 /* ระบบบริหารวัสดุสำนักงาน · app.js — โครงหน้า เมนูตามบทบาท router เข้าสู่ระบบ และแคชรายการวัสดุ */
@@ -1769,7 +1838,6 @@ const App = (function () {
       '<div class="main"><header class="mhead"><img class="mhead-seal" src="https://checkfile2568-ops.github.io/rta-tuning/supply/assets/img/court-seal.webp" alt="ตราศาลจังหวัดลพบุรี" width="172" height="240"><div><b>' + U.brk(U.APP_NAME) + '</b><span>' + U.esc(S.cfg.org_name || 'ศาลจังหวัดลพบุรี') + '</span></div>' +
       '<button class="userbtn" data-act="usermenu" aria-label="เมนูผู้ใช้">' + ICON('user') + ICON('chev') + '</button></header>' +
       '<div class="topbar"><span>' + today + '</span><button class="userbtn" data-act="usermenu"><span class="avatar">' + U.esc(init) + '</span>' + U.nameHtml(u) + '</button></div>' +
-      '<div class="route-status" id="route-status" role="status" hidden><i aria-hidden="true"></i>กำลังโหลดข้อมูล…</div>' +
       (v.cart ? '<div class="with-cart"><main class="content" id="view"></main><aside class="cart-panel" id="cartpanel" aria-label="ตะกร้า"></aside></div>'
               : '<main class="content" id="view"></main>') +
       '</div>' +
@@ -1793,12 +1861,13 @@ const App = (function () {
     document.title = (v.title || '') + ' · ' + U.APP_NAME;
     const el = $('#view');
     const done = Smooth.routeLoading(el);
-    Smooth.metrics(el);
+    Smooth.metrics(null);
     window.scrollTo(0, 0);
     try { await v.render(el, parts.slice(1)); }
     catch (e) { if (el.isConnected) el.innerHTML = errorBox(e); }
     finally { done(); }
     if (seq !== renderSeq || !el.isConnected) return;
+    Smooth.metrics(el);
     if (v.cart && typeof Req !== 'undefined') Req.renderCart();
     U.refreshGreeting(ROOT());
     U.fitNames(ROOT());
@@ -1942,7 +2011,7 @@ const App = (function () {
         try { history.replaceState(null, '', location.pathname + location.search + '#/home'); } catch (e) { location.hash = '#/home'; }
       }
     }
-    render();
+    await render();
     if ((S.user.role === 'OFFICER' || S.user.role === 'SUPPLY_HEAD') && typeof Officer !== 'undefined') Officer.watch();
     if ((S.user.role === 'USER' || S.user.role === 'HEAD') && typeof Track !== 'undefined') Track.watch();
     Outbox.resumeAll().then(function (r) {
@@ -2048,6 +2117,7 @@ const Login = (function () {
   }
   function show() {
     busy = false; waiting('');
+    Smooth.prepareAssets();
     acct = Store.ls.get('last_acct', null);
     pin = '';
     if (acct) return pinStep();
@@ -2133,11 +2203,7 @@ const Login = (function () {
       '<input id="pinin" class="pin-input" inputmode="numeric" autocomplete="one-time-code" maxlength="4" aria-label="PIN 4 หลัก">' +
       '<div class="keypad" id="kp">' + [1, 2, 3, 4, 5, 6, 7, 8, 9].map(function (n) { return '<button data-k="' + n + '">' + n + '</button>'; }).join('') +
       '<button class="fn clr" data-k="clr">ล้าง</button><button data-k="0">0</button><button class="fn del" data-k="del" aria-label="ลบตัวเลขล่าสุด"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5h10a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H9l-6-7z"/><path d="M12 9.5l5 5M17 9.5l-5 5"/></svg></button></div>' +
-      '<div class="login-wait" id="login-wait" hidden role="status" aria-live="polite" aria-atomic="true"><div class="login-wait-card">' +
-      '<div class="wait-dots" aria-hidden="true"><i></i><i></i><i></i></div>' +
-      '<div class="wait-symbol" aria-hidden="true"><svg viewBox="0 0 64 64" fill="none"><path d="M12 22 20 10h24l8 12v30H12Z"/><path d="M12 22h40M27 10v22l5-3 5 3V10M36 41h9M36 46h9"/></svg></div>' +
-      '<h3>กำลังเข้าสู่ระบบ</h3><p class="wait-phase" id="login-wait-phase">กำลังตรวจสอบ PIN</p><p class="wait-hint" id="login-wait-hint">กรุณารอสักครู่</p>' +
-      '<div class="wait-shimmer" aria-hidden="true"><i></i></div></div></div></div>' +
+      '</div>' +
       (overlayFor ? '' : '<p class="clay-help">ลืม PIN? ติดต่อผู้ดูแลระบบ</p>');
     if (overlayFor) { $('#reauth .box').innerHTML = html; }
     else mountLogin(html, 2);
@@ -2166,7 +2232,6 @@ const Login = (function () {
     if (chg) chg.onclick = function () { Store.ls.del('last_acct'); acct = null; show(); };
   }
   function dots() { U.$$('#dots i').forEach(function (d, i) { d.classList.toggle('on', i < pin.length); }); }
-  let waitTimer = null;
   function flashKey(key) {
     if (!/^(?:[0-9]|clr|del)$/.test(String(key))) return;
     const btn = $('#kp [data-k="' + key + '"]'); if (!btn) return;
@@ -2174,19 +2239,12 @@ const Login = (function () {
     setTimeout(function() { btn.classList.remove('key-flash'); }, 380);
   }
   function waiting(phase) {
-    clearTimeout(waitTimer);
-    const stage = $('#pin-stage'), panel = $('#login-wait');
-    if (!stage || !panel) return;
+    Smooth.loginLoading(phase);
+    const stage = $('#pin-stage');
+    if (!stage) return;
     stage.classList.toggle('is-waiting', !!phase); stage.setAttribute('aria-busy', phase ? 'true' : 'false');
-    panel.hidden = !phase;
     U.$$('#kp button').forEach(function(b) { b.disabled = !!phase; });
     const inp = $('#pinin'), chg = $('#chg'); if (inp) inp.disabled = !!phase; if (chg) chg.disabled = !!phase;
-    if (phase) {
-      $('#login-wait-phase').classList.remove('is-ok');
-      $('#login-wait-phase').textContent = phase;
-      $('#login-wait-hint').textContent = 'กรุณารอสักครู่';
-      waitTimer = setTimeout(function() { const hint = $('#login-wait-hint'); if (hint) hint.textContent = 'กำลังรอการตอบกลับจากเซิร์ฟเวอร์…'; }, 8000);
-    }
   }
   /** ผล PIN: ถูก = จุดเขียว + เครื่องหมายถูกสั้น ๆ ก่อนเข้า · ผิด = จุดแดงกระพริบ + สั่นเบา ๆ (มือถือ) */
   function pinResult(ok) {
@@ -2202,12 +2260,8 @@ const Login = (function () {
     busy = true;
     U.$$('#kp button').forEach(function (b) { b.disabled = true; });
     d.classList.add('good');
-    // 1.7.4 แสดง "PIN ถูกต้อง" ในการ์ดกำลังเข้าสู่ระบบเดิม (เปลี่ยนเฉพาะข้อความ) ไม่สลับกลับไปหน้าแป้นตัวเลข
-    const ph = $('#login-wait-phase');
-    if (ph && !$('#login-wait').hidden) { clearTimeout(waitTimer); ph.classList.add('is-ok'); ph.innerHTML = '<span class="pin-ok-mark" aria-hidden="true"></span>PIN ถูกต้อง'; const ht = $('#login-wait-hint'); if (ht) ht.textContent = 'กรุณารอสักครู่'; }
-    else if (er) { er.classList.add('ok'); er.innerHTML = '<span class="pin-ok-mark" aria-hidden="true"></span>PIN ถูกต้อง'; }
-    const reduce = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
-    return new Promise(function (res) { setTimeout(res, reduce ? 0 : 240); });
+    Smooth.loginLoading('PIN ถูกต้อง', true);
+    return Promise.resolve();
   }
   async function submit() {
     if (busy) return;
@@ -2247,7 +2301,7 @@ const Login = (function () {
   /* PIN ถูกต้องแล้ว — ถ้าโหลดหน้าแรกไม่สำเร็จ แสดงเป็นปัญหาการโหลด ไม่ใช่ PIN ผิด */
   async function enter(prepared) {
     busy = true;
-    waiting('กำลังโหลดข้อมูล');
+    waiting('กำลังเตรียมหน้าแรก');
     try {
       const loaded = await (prepared || prepareEntry());
       if (loaded.error) throw loaded.error;
@@ -2814,6 +2868,8 @@ App.view('dash', {
 });
 
 App.view('home',{title:'ภาพรวม',render:el=>Admin.home(el)});
+document.querySelector('#demo-load').onclick=()=>Smooth.loginLoading('กำลังเตรียมหน้าแรก');
+document.querySelector('#demo-stop').onclick=()=>Smooth.loginLoading('');
 document.addEventListener('click',e=>{const a=e.target.closest('a[href^="#/"]');if(!a)return;e.preventDefault();e.stopPropagation();if(/^#\/(home|dash)$/.test(a.getAttribute('href')))App.go(a.getAttribute('href'));else U.toast('ตัวอย่างนี้เปิดให้ทดลองหน้าแรกและสถิติ','warn')},true);
 App.boot();
 </script></body></html>
