@@ -956,3 +956,15 @@ span.nw, small.nw, .mhead b .nw, .brand .nw, .nav a .nw { display: inline !impor
   .rt-pv { position: static; max-height: none; overflow: visible; }
 }
 @media (max-width: 860px) { .rt-actions { position: static; } .rt-chips { top: calc(70px + var(--safe-t, 0px)); } }
+
+/* e-Signature — scoped controls, original theme tokens. */
+.esign-modal { width:min(660px,calc(100vw - 24px)); max-height:90dvh; overflow:auto; }
+.esign-modal [hidden] { display:none!important; }
+.es-tabs { display:flex; flex-wrap:wrap; margin-bottom:12px; }
+.es-canvas { display:block; width:100%; height:auto; aspect-ratio:3/1; background:#fff; border:1px solid var(--line,#c8d2df); border-radius:12px; touch-action:none; cursor:crosshair; }
+.es-preview { min-height:72px; text-align:center; background:#fff; border-radius:10px; margin:10px 0; padding:6px; }
+.es-preview img { display:block; max-width:100%; max-height:150px; margin:auto; object-fit:contain; }
+.es-tools { flex-wrap:wrap; margin-top:10px; gap:8px; }
+.es-file { position:relative; overflow:hidden; }
+.es-file input { position:absolute; inset:0; opacity:0; cursor:pointer; width:100%; }
+@media(max-width:600px) { .esign-modal .modal-actions { flex-wrap:wrap; } .es-tabs button { flex:1; white-space:normal; } }

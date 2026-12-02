@@ -44,8 +44,8 @@ App.view('reqtext', {
     const who = saved.at ? '<p class="small muted" id="rt-who">แก้ล่าสุด ' + U.thDateTime(saved.at) + (saved.by_name ? ' โดย ' + U.esc(saved.by_name) : '') + '</p>' : '<p class="small muted" id="rt-who">ยังใช้ข้อความเริ่มต้นของระบบ</p>';
     el.innerHTML = '<div class="page-h row"><div><h1>ตั้งค่าใบเบิก</h1><p>ข้อความใบเบิก: แก้ได้เฉพาะถ้อยคำ ตารางและรูปแบบหน้าคงเดิม ใช้กับใบเบิกทุกใบ · ผู้ลงนามส่วนงาน: ชื่อที่พิมพ์ในช่องผู้ขอเบิก</p></div><span class="spacer"></span>' +
       '<button class="btn" id="rt-back">กลับ</button></div>' +
-      '<div class="seg rt-mode" style="margin-bottom:12px"><button type="button" data-m="text" class="on">ข้อความใบเบิก</button><button type="button" data-m="signer">ผู้ลงนามส่วนงาน</button></div>' +
-      '<div id="rt-signers" hidden></div>' +
+      '<div class="seg rt-mode" style="margin-bottom:12px"><button type="button" data-m="text" class="on">ข้อความใบเบิก</button><button type="button" data-m="sign">การลงนาม</button><button type="button" data-m="signer">ผู้ลงนามส่วนงาน</button></div>' +
+      '<div id="rt-signers" hidden></div><div id="rt-esign" hidden></div>' +
       '<div class="seg rt-tabs"><button type="button" data-tab="edit" class="on">แก้ไข</button><button type="button" data-tab="pv">ตัวอย่าง</button></div>' +
       '<div class="rt-wrap" data-tab="edit"><form class="card rt-form" id="rt-f" autocomplete="off">' +
       '<div class="rt-chips"><span class="small muted">แทรกช่องเติม:</span>' + ReqText.FIELDS.map(function (f) { return '<button type="button" class="chip sm" data-ins="' + U.esc(f[0]) + '" title="' + U.esc(f[1]) + '">' + U.esc(f[0]) + '</button>'; }).join('') + '</div>' +
@@ -150,9 +150,16 @@ App.view('reqtext', {
           return '<tr data-d="' + U.esc(d.dept_id) + '"><td><b>' + U.esc(d.name) + '</b></td>' +
             '<td><input class="input" name="sn" maxlength="100" value="' + U.esc(d.signer_name || '') + '" placeholder="เช่น นายสมชาย ใจดี"></td>' +
             '<td><input class="input" name="sp" maxlength="150" value="' + U.esc(d.signer_position || '') + '" placeholder="เช่น หัวหน้า' + U.esc(d.name) + '"></td>' +
-            '<td><button type="button" class="btn sm primary" data-save>บันทึก</button></td></tr>';
+            '<td><button type="button" class="btn sm primary" data-save>บันทึก</button><button type="button" class="btn sm" data-signature>เซ็น / นำเข้าภาพ</button></td></tr>';
         }).join('') + '</tbody></table></div></div>';
       box.onclick = async function (e) {
+        const sig = e.target.closest('[data-signature]');
+        if (sig) {
+          sig.disabled = true;
+          try { if (await ESign.editDept({ dept_id: sig.closest('tr').dataset.d })) signers(); } catch (er) { U.toast(er.message, 'err'); }
+          finally { sig.disabled = false; }
+          return;
+        }
         const b = e.target.closest('[data-save]'); if (!b) return;
         const tr = b.closest('tr');
         b.classList.add('busy');
@@ -167,10 +174,12 @@ App.view('reqtext', {
     U.$('.rt-mode').onclick = function (e) {
       const b = e.target.closest('button'); if (!b) return;
       U.$$('.rt-mode button').forEach(function (x) { x.classList.toggle('on', x === b); });
-      const sg = b.dataset.m === 'signer';
-      U.$('#rt-signers').hidden = !sg;
+      const sg = b.dataset.m !== 'text';
+      U.$('#rt-esign').hidden = b.dataset.m !== 'sign';
+      if (b.dataset.m === 'sign') ESign.settings(U.$('#rt-esign'));
+      U.$('#rt-signers').hidden = b.dataset.m !== 'signer';
       ['.rt-tabs', '.rt-wrap', '.rt-actions'].forEach(function (q) { U.$(q).style.display = sg ? 'none' : ''; });
-      if (sg) signers(); else draw();
+      if (b.dataset.m === 'signer') signers(); else if (!sg) draw();
     };
     window.addEventListener('resize', fit);
     draw();

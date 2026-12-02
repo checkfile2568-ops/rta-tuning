@@ -71,13 +71,18 @@ const PrintDoc = (function () {
       }
     });
     // ให้หน้าพิมพ์เดิมของระบบรู้จักแผ่น (.sheet) ช่องย่อตัวอักษร (.fit) และเลขหน้า (.pgno)
-    return out.html.replace('class="pk-sheet', 'class="sheet pk-sheet').replace('class="pk-pagefoot"', 'class="pk-pagefoot pagefoot"')
+    return out.html.replace(/\(([.\s…]+)\)/g, '$1').replace('class="pk-sheet', 'class="sheet pk-sheet').replace('class="pk-pagefoot"', 'class="pk-pagefoot pagefoot"')
       .replace('class="pk-pgno"', 'class="pk-pgno pgno"').replace(/class="pk-fit"/g, 'class="pk-fit fit"');
   }
 
+  function signName(name) { return name ? '(' + U.esc(name) + ')' : dots; }
+  function signed(r, slot) { return ESign.enabled() && r.signs && r.signs[slot] && ESign.validPng(r.signs[slot].sig_png) ? r.signs[slot] : null; }
+  function slotTag(r, slot) { return signed(r, slot) ? '<div class="es-slot">' : '<div>'; }
+  function ink(r, slot) { const x = signed(r, slot); return x ? '<span class="es-ink"><img src="' + x.sig_png + '" alt="ลายเซ็น' + U.esc(slot) + '"></span>' : ''; }
+  function signedAt(r, slot) { const x = signed(r, slot); return x ? '<small class="es-time">ลงนามอิเล็กทรอนิกส์ ' + U.thDateTime(x.signed_at) + '</small>' : ''; }
   /** qr = SVG จาก U.qrSvg(U.reqLink(req_id)) — ว่างได้ · over = ข้อความทดลอง (หน้าแก้ข้อความใบเบิก) */
   function reqSheet(r, qr, over) {
-    const tpl = over ? null : pkTpl('supply.req');
+    const tpl = over || ESign.enabled() ? null : pkTpl('supply.req');
     if (tpl) { try { return pkReq(r, qr, tpl); } catch (e) { /* แม่แบบมีปัญหา → ใช้แบบเดิม */ } }
     const rows = r.items.map(function (i, n) {
       return '<tr><td class="c">' + (n + 1) + '</td><td>' + U.esc(i.name) + '</td><td class="c">' + U.esc(i.unit_name) + '</td><td class="c">' + U.n(i.qty_req) + '</td><td class="c">' + (i.qty_approved !== null && i.qty_approved !== undefined ? U.n(i.qty_approved) : '') + '</td>' +
@@ -86,6 +91,7 @@ const PrintDoc = (function () {
     while (rows.length < 8) rows.push('<tr><td>&nbsp;</td><td></td><td></td><td></td><td></td><td></td><td></td></tr>');
     // 1.15.0 ถ้อยคำมาจาก ReqText (ตั้งค่าได้) · ตารางและโครงหน้าคงเดิม · over = ค่าทดลองจากหน้าแก้ข้อความ
     const X = ReqText.parts(r, over);
+    if (signed(r, 'APPR')) X.sign2 = X.sign1.split('<br>')[0] + '<br>' + X.sign2.split('<br>').slice(1).join('<br>');
     return '<div class="sheet req">' +
       (API.scope() ? '<div style="border:2px solid #a66b00;text-align:center;font-weight:bold;padding:6px">ข้อมูลตัวอย่างสำหรับฝึกใช้งาน — ห้ามใช้เป็นเอกสารเบิกจ่ายจริง</div>' : '') +
       (!API.scope() && App.S.me && App.S.me.realTrial && App.S.me.realTrial.active ? '<div style="border:2px solid #bf6230;text-align:center;font-weight:bold;padding:6px">รอบทดสอบบนฐานข้อมูลจริง</div>' : '') +
@@ -102,12 +108,13 @@ const PrintDoc = (function () {
       // 1.15.2 และเว้นบรรทัดตำแหน่งเป็นจุดไข่ปลา (ไม่มีคำนำ) ไว้ประทับตรา/เขียนตำแหน่ง
       //        ชื่อผู้ขอเบิกยาว → ย่อตัวอักษรให้อยู่บรรทัดเดียว (fitText) เหมือนบรรทัดตำแหน่ง
       // 1.16.0 บัญชีส่วนงานที่ตั้งผู้ลงนามไว้: พิมพ์ (ชื่อผู้ลงนาม) + ตำแหน่ง · ไม่ได้ตั้ง = เส้นจุดเหมือนเดิม
-      '<div>' + X.sign1 + '<span class="fit nm" data-min="12">(' + (ReqText.isDept(r) ? (r.signer_name ? U.esc(r.signer_name) : dots) : U.esc(r.requester_name)) + ')</span><small class="fit" data-min="12">' +
-      (ReqText.isDept(r) ? (r.signer_name || r.signer_position ? U.esc(r.signer_position || '') : deptPosDots) : U.esc(r.requester_position || '')) + '</small><small>' + X.date1 + '</small></div>' +
-      '<div>' + X.sign2 + '<br>(' + (r.approval_valid ? U.esc(r.approved_by_name) : dots) + ')<small class="fit">' + U.esc(r.approval_valid ? r.approved_position || '' : '') + '</small><small>' + X.date2 + '</small></div>' +
-      '<div>' + X.sign3 + '<br>(' + (r.issuer_name ? U.esc(r.issuer_name) : dots) + ')<small>&nbsp;</small><small>' + X.date3 + '</small></div></div>' +
-      '<div class="recv"><div>' + X.recv_title + '</div><div>' + X.recv_line + '</div>' +
-      '<div>(' + (r.receiver_name ? U.esc(r.receiver_name) : dots) + ')</div><div>' + X.recv_date + '</div></div>' +
+      slotTag(r, 'REQ') + ink(r, 'REQ') + X.sign1 + '<span class="fit nm" data-min="12">' + signName(signed(r, 'REQ') ? r.signs.REQ.signer_name : ReqText.isDept(r) ? r.signer_name : r.requester_name) + '</span><small class="fit" data-min="12">' +
+      U.esc(signed(r, 'REQ') ? r.signs.REQ.signer_position : ReqText.isDept(r) ? (r.signer_name || r.signer_position ? r.signer_position || '' : deptPosDots) : r.requester_position || '') + '</small><small>' + X.date1 + '</small>' + signedAt(r, 'REQ') + '</div>' +
+      slotTag(r, 'APPR') + ink(r, 'APPR') + X.sign2 + '<br>' + signName(signed(r, 'APPR') ? r.signs.APPR.signer_name : r.approval_valid ? r.approved_by_name : '') + '<small class="fit">' + U.esc(signed(r, 'APPR') ? r.signs.APPR.signer_position : r.approval_valid ? r.approved_position || '' : '') + '</small><small>' + X.date2 + '</small>' + signedAt(r, 'APPR') + '</div>' +
+      slotTag(r, 'ISS') + ink(r, 'ISS') + X.sign3 + '<br>' + signName(signed(r, 'ISS') ? r.signs.ISS.signer_name : r.issuer_name) + '<small>' + (signed(r, 'ISS') ? U.esc(r.signs.ISS.signer_position) : '&nbsp;') + '</small><small>' + X.date3 + '</small>' + signedAt(r, 'ISS') + '</div></div>' +
+      '<div class="recv"><div>' + X.recv_title + '</div>' + (signed(r, 'RECV') ? '<div class="es-slot es-receiver">' : '<div>') + ink(r, 'RECV') + X.recv_line + '</div>' +
+      '<div>' + signName(signed(r, 'RECV') ? r.signs.RECV.signer_name : r.receiver_name) + '</div><div>' + X.recv_date + '</div>' + signedAt(r, 'RECV') + '</div>' +
+      (r.signed_then_edited ? '<p class="es-edit-note">แก้ไขหลังลงนาม — กรุณาตรวจจำนวนจ่ายและประวัติการแก้ไข</p>' : '') +
       (X.edit_note ? '<p style="font-size:14pt">' + X.edit_note + '</p>' : '') +
       '<div class="foot pagefoot"><span>' + X.foot + '</span><span class="pgno"></span></div></div>';
   }
@@ -222,6 +229,7 @@ App.view('print', {
       b.innerHTML = ICON('edit') + 'ตั้งค่าใบเบิก';
       U.$('#pr').parentNode.insertBefore(b, U.$('#pr'));
     }
+    if (one) await ESign.printButton(one, U.$('#pr').parentNode, function () { App.render(); });
     const pv = U.$('#pv');
     pv.innerHTML = html;
     const fit = function () {
