@@ -23,7 +23,7 @@ const Smooth = (function () {
     panel = document.createElement('div'); panel.id = 'app-load'; panel.className = 'premium-load'; panel.hidden = true;
     panel.setAttribute('role', 'status'); panel.setAttribute('aria-live', 'polite'); panel.setAttribute('aria-atomic', 'true');
     panel.innerHTML = '<div class="premium-load-card"><div class="load-sculpture" aria-hidden="true"><i class="load-orbit outer"></i><i class="load-orbit inner"></i><i class="load-pearl"></i><i class="load-shadow"></i></div>' +
-      '<b class="load-word" aria-hidden="true">Load</b><p class="load-phase"></p><p class="load-hint">กรุณารอสักครู่</p></div>';
+      '<p class="load-phase sr-only"></p><p class="load-hint sr-only">กรุณารอสักครู่</p></div>';
     document.body.appendChild(panel); return panel;
   }
   function beginLoading(phase, login) {
