@@ -2,7 +2,7 @@
 SCHEMA.REQUEST_ARCHIVES = ['archive_id','req_id','ym','dept_id','revision','file_id','file_name','saved_at','status_at_save','req_no','dept_name','requester_name','approved_at','signed_then_edited'];
 function arAllowed_(u) { return !!u && ['OFFICER','SUPPLY_HEAD','ADMIN'].indexOf(u.role) >= 0; }
 function arAuth_(ctx) { if (!arAllowed_(ctx && ctx.user)) throw appErr_('FORBIDDEN','เฉพาะเจ้าหน้าที่พัสดุ หัวหน้าเจ้าหน้าที่พัสดุ และผู้ดูแลระบบ'); }
-function arEligible_(r) { return !!r.approved_at && r.approval_role_snapshot === 'SUPPLY_HEAD'; }
+function arEligible_(r) { return !!r.approved_at && r.approval_role_snapshot === 'SUPPLY_HEAD' && r.status !== ST.RJ; }
 function arYm_(r) { return Utilities.formatDate(new Date(r.approved_at),TZ,'yyyy-MM'); }
 function arSafe_(s) { return String(s || '').replace(/[\\/:*?"<>|\u0000-\u001f]/g,'_').slice(0,100); }
 function arLock_(fn) {
@@ -32,13 +32,15 @@ function arRows_(f) {
   const current=T_('REQUESTS').rows,have={},saved={};current.forEach(function(r){have[r.req_id]=1;});
   T_('REQUEST_ARCHIVES').rows.forEach(function(a){if(!have[a.req_id]&&a.ym===f.ym&&(!saved[a.req_id]||tsMs_(a.saved_at)>tsMs_(saved[a.req_id].saved_at)))saved[a.req_id]=a;});
   const old=Object.keys(saved).map(function(id){const a=saved[id];return {req_id:id,req_no:a.req_no,dept_id:a.dept_id,dept_name_at_submit:a.dept_name,requester_name_at_submit:a.requester_name,approved_at:a.approved_at,approval_role_snapshot:'SUPPLY_HEAD',status:a.status_at_save,_archive_only:a};});
-  return current.concat(old).filter(function(r){return (r._archive_only||arEligible_(r))&&arYm_(r)===f.ym&&(f.dept_id==='ALL'||r.dept_id===f.dept_id);})
+  return current.concat(old).filter(function(r){return r.status!==ST.RJ&&(r._archive_only||arEligible_(r))&&arYm_(r)===f.ym&&(f.dept_id==='ALL'||r.dept_id===f.dept_id);})
     .sort(function(a,b){return tsMs_(b.approved_at)-tsMs_(a.approved_at)||String(a.req_id).localeCompare(String(b.req_id));});
 }
 function arRevision_(r) {
   // Source rows have no computed age or current print time. Signatures and
   // configured wording participate in the revision; a later PDF never overwrites an old one.
-  return sha_(stableJson_(JSON.parse(JSON.stringify({request:r,items:itemsOf_(r.req_id),signs:T_('REQUEST_SIGNS').rows.filter(function(s){return s.req_id===r.req_id;}),
+  const dept=isTrue_(r.signer_snapshot_set)?null:find_('DEPARTMENTS',r.dept_id);
+  const signer={name:isTrue_(r.signer_snapshot_set)?r.signer_name_at_submit||'':dept&&dept.signer_name||'',position:isTrue_(r.signer_snapshot_set)?r.signer_position_at_submit||'':dept&&dept.signer_position||''};
+  return sha_(stableJson_(JSON.parse(JSON.stringify({request:r,signer:signer,items:itemsOf_(r.req_id),signs:T_('REQUEST_SIGNS').rows.filter(function(s){return s.req_id===r.req_id;}),
     text:reqPrintTextPublic_(),org:cfg_('org_name','ศาลจังหวัดลพบุรี'),renderer:'1.0'}))));
 }
 function arCurrent_(r) {
