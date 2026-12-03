@@ -36,8 +36,8 @@ css+='''
 .sheet.req .sign {display:table;width:100%;table-layout:fixed}
 .sheet.req .sign>div {display:table-cell;width:33.333%;vertical-align:top;padding:0 2pt}
 .sheet.req .recv {width:auto}
-#print-root .sheet.req .pagefoot {display:block!important;position:static;margin-top:10pt;font-size:10pt}
-.archive-note {font:9pt 'PrintSarabun',serif;margin-top:6pt;color:#444}
+#print-root .sheet.req .pagefoot {display:block!important;position:fixed;left:0;right:0;bottom:-12mm;margin:0;font-size:10pt}
+.archive-note {position:fixed;left:0;right:0;bottom:-17mm;font:9pt 'PrintSarabun',serif;margin:0;color:#444}
 '''
 helpers=r'''
 function arPdfHtml_(request,cfg,meta) {
