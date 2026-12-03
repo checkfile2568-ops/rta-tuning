@@ -38,8 +38,8 @@ function arRows_(f) {
 function arRevision_(r) {
   // Source rows have no computed age or current print time. Signatures and
   // configured wording participate in the revision; a later PDF never overwrites an old one.
-  return sha_(stableJson_({request:r,items:itemsOf_(r.req_id),signs:T_('REQUEST_SIGNS').rows.filter(function(s){return s.req_id===r.req_id;}),
-    text:reqPrintTextPublic_(),org:cfg_('org_name','ศาลจังหวัดลพบุรี'),renderer:'1.0'}));
+  return sha_(stableJson_(JSON.parse(JSON.stringify({request:r,items:itemsOf_(r.req_id),signs:T_('REQUEST_SIGNS').rows.filter(function(s){return s.req_id===r.req_id;}),
+    text:reqPrintTextPublic_(),org:cfg_('org_name','ศาลจังหวัดลพบุรี'),renderer:'1.0'}))));
 }
 function arCurrent_(r) {
   if(r._archive_only)return {revision:r._archive_only.revision,id:r._archive_only.archive_id,record:r._archive_only};
@@ -77,7 +77,7 @@ function arSave_(ctx,id) {
     resetDb_();const r=mustReq_(id);if(!arEligible_(r))throw appErr_('BAD_STATUS','ใบนี้ยังไม่มีการอนุมัติโดยหัวหน้าเจ้าหน้าที่พัสดุ');
     const c=arCurrent_(r);if(c.record){prepared={record:c.record};return;}
     const busy=JSON.parse(p.getProperty(leaseKey)||'null');if(busy&&busy.until>Date.now())throw appErr_('BUSY','กำลังเตรียม PDF ใบนี้ กรุณารอสักครู่');
-    p.setProperty(leaseKey,JSON.stringify({id:lease,until:Date.now()+240000}));
+    p.setProperty(leaseKey,JSON.stringify({id:lease,until:Date.now()+600000}));
     prepared={r:Object.assign({},r),current:c,request:esGetRequest_(ctx,{req_id:id}),cfg:{org_name:cfg_('org_name','ศาลจังหวัดลพบุรี'),req_print_text:reqPrintTextPublic_()}};
   });
   if(prepared.record)return prepared.record;
