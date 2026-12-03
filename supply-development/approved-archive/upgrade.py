@@ -17,7 +17,7 @@ def upgrade(src):
     approvedArchiveZip: { roles: OA, fn: arZip_ },''')
     once("const TRAINING_ACTIONS_ = ['signContext'", "const TRAINING_ACTIONS_ = ['approvedArchiveList','approvedArchivePrepare','approvedArchivePdf','approvedArchiveVersions','approvedArchiveZip','signContext'")
     here=Path(__file__).resolve().parent
-    return src+'\n\n// SOURCE: Archive.gs\n'+(here/'Archive.gs').read_text()+'\n// SOURCE: ArchiveRender.gs\n'+(here/'ArchiveRender.gs').read_text()
+    return src+'\n\n// SOURCE: Archive.gs\n'+(here/'Archive.gs').read_text()+'\n// SOURCE: ArchiveAssets.gs\n'+(here/'ArchiveAssets.gs').read_text()+'\n// SOURCE: ArchiveRender.gs\n'+(here/'ArchiveRender.gs').read_text()
 
 if __name__=='__main__':
     src,dst=map(Path,sys.argv[1:3]);dst.write_text(upgrade(src.read_text()))
