@@ -1308,7 +1308,7 @@ const API={token:()=>demoToken,setToken:t=>demoToken=t,scope:()=>'',epoch:()=>''
  if(!demoToken)throw new Error('กรุณาใส่ PIN ตัวอย่าง');
  if(action==='me')return{user:demoUser,cfg:{org_name:'ศาลจังหวัดลพบุรี',cost_method:'AVG'},counts:{},departments:[{dept_id:'DEMO',name:'ส่วนงานตัวอย่าง'}]};
  if(action==='catalog')return{version:1,materials:[],units:[],categories:[]};
- if(action==='dashboard')return JSON.parse(JSON.stringify(demoDashboard));
+ if(action==='dashboard')return Object.assign(JSON.parse(JSON.stringify(demoDashboard)),{fy:data&&data.fy||2570,dept_name:'ส่วนงานตัวอย่าง'});
  throw new Error('หน้านี้ใช้แสดงตัวอย่างหน้าแรกและสถิติเท่านั้น');
 },write:async()=>{throw new Error('ตัวอย่างนี้ไม่บันทึกข้อมูล')}};
 const RealTrial={banner:()=>''},Training={banner:()=>''};
