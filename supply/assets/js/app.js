@@ -232,10 +232,13 @@ const App = (function () {
     return refreshCatalog();
   }
   let catBusy = null;
-  function refreshCatalog() {
+  function refreshCatalog(prepared) {
     if (catBusy) return catBusy;
     const key = 'catalog:' + S.user.code;
-    catBusy = API.call('catalog').then(function (cat) {
+    const owner = S.user.code, session = API.token(), scope = API.scope();
+    catBusy = (prepared || API.call('catalog')).then(function (cat) {
+      if (!cat) throw new Error('โหลดรายการวัสดุไม่สำเร็จ กรุณาลองใหม่');
+      if (!S.user || S.user.code !== owner || API.token() !== session || API.scope() !== scope) return null;
       index(cat);
       S.catAt = new Date().toISOString();
       API.setCatalogVersion(cat.version);
@@ -277,7 +280,7 @@ const App = (function () {
       ROOT().innerHTML = '<div class="content">' + errorBox(e) + '</div>';
     }
   }
-  async function afterLogin(me, initialCatalog) {
+  async function afterLogin(me, initialCatalog, preparedCatalog) {
     S.me = me; S.user = me.user; S.cfg = me.cfg; S.depts = me.departments;
     Store.clearCatalogs('catalog:' + S.user.code);
     loadCart();
@@ -288,7 +291,7 @@ const App = (function () {
       index(initialCatalog); S.catAt = new Date().toISOString();
       API.setCatalogVersion(initialCatalog.version);
       Store.set('catalog:' + S.user.code, { data: initialCatalog, at: S.catAt, role: S.user.role });
-    } else await loadCatalog().catch(function () { return null; });
+    } else refreshCatalog(preparedCatalog).catch(function () { return null; });
     // 1.11.1 เข้าสู่ระบบด้วย PIN ทุกครั้ง → เริ่มที่หน้าแรกเสมอ (ยกเว้นลิงก์สแกน QR ใบเบิก)
     if (S.startHome) {
       S.startHome = false;
@@ -549,7 +552,7 @@ const Login = (function () {
     busy = true;
     U.$$('#kp button').forEach(function (b) { b.disabled = true; });
     d.classList.add('good');
-    Smooth.loginLoading('PIN ถูกต้อง', true);
+    Smooth.loginLoading('PIN ถูกต้อง กำลังเตรียมหน้าแรก…', true);
     return Promise.resolve();
   }
   async function submit() {
@@ -584,19 +587,19 @@ const Login = (function () {
   function prepareEntry() {
     const me = API.call('me').then(function (value) { Smooth.prepareHome(value); return value; });
     // Resolve failures into a result now, so a fast rejection during the PIN animation is handled.
-    return Promise.all([me, API.call('catalog').catch(function () { return null; })])
-      .then(function (value) { return { value: value }; }, function (error) { return { error: error }; });
+    const catalog = API.call('catalog').catch(function () { return null; });
+    return me.then(function (value) { return { value: [value, null], catalog: catalog }; }, function (error) { return { error: error }; });
   }
   /* PIN ถูกต้องแล้ว — ถ้าโหลดหน้าแรกไม่สำเร็จ แสดงเป็นปัญหาการโหลด ไม่ใช่ PIN ผิด */
   async function enter(prepared) {
     busy = true;
-    waiting('กำลังเตรียมหน้าแรก');
+    waiting('PIN ถูกต้อง กำลังเตรียมหน้าแรก…');
     try {
       const loaded = await (prepared || prepareEntry());
       if (loaded.error) throw loaded.error;
       const results = loaded.value;
       App.S.startHome = true;
-      await App.afterLogin(results[0], results[1]);
+      await App.afterLogin(results[0], results[1], loaded.catalog);
     } catch (e) {
       if (e && /^SESSION_|PIN_CHANGE/.test(e.code)) { show(); return; }
       ROOT().innerHTML = frame('<h2>เข้าสู่ระบบแล้ว แต่โหลดข้อมูลไม่สำเร็จ</h2>' + App.errorBox(e) +

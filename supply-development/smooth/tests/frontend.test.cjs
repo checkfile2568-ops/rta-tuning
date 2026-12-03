@@ -86,3 +86,27 @@ test('name searches share in-flight requests and stale results cannot select the
   requests[1]([{code:'NEW',name:'พรตัวอย่าง',ready:true}]);await new Promise(setImmediate);assert.match(e.document.querySelector('#res').textContent,/พรตัวอย่าง/);
   q.dispatchEvent(new e.window.Event('input'));assert.equal(e.calls.length,2);assert.match(e.document.querySelector('#res').textContent,/พรตัวอย่าง/);assert.doesNotMatch(e.document.querySelector('#res').textContent,/กำลังค้นหา/);
 });
+test('verified PIN shows home counts before a slow catalog completes, then indexes its background result',async()=>{
+ const e=fixture(),app=e.app();let release;
+ e.Store.ls.set('last_acct',{code:'SAMPLE',name:'ผู้ใช้ทดสอบ'});
+ e.API.call=async(a,d)=>{e.calls.push([a,d]);if(a==='login')return{token:'new',user:{name:'ผู้ใช้ทดสอบ'}};if(a==='me')return{...me('OFFICER'),counts:{queuePrep:7}};if(a==='catalog')return new Promise(r=>release=r);return[]};
+ app.App.view('home',{title:'หน้าแรก',render:async el=>{el.innerHTML='<div class="kpi"><b>'+app.App.S.me.counts.queuePrep+'</b></div>'}});
+ app.Login.show();await pin(e,'2468');await new Promise(setImmediate);
+ assert.match(e.document.querySelector('#view').textContent,/7/);assert.equal(app.App.S.catalog,null);assert.equal(e.document.querySelector('#pin-stage'),null);
+ release({materials:[{mat_id:'M1',name:'กระดาษ'}],units:[],categories:[]});await new Promise(setImmediate);assert.equal(app.App.S.idx.M1.name,'กระดาษ');assert.equal(e.calls.filter(x=>x[0]==='catalog').length,1);
+});
+test('a material screen shares the background catalog request instead of reading it twice',async()=>{
+ const e=fixture(),app=e.app();let release;const catalog=new Promise(r=>release=r);
+ app.App.view('home',{render:async el=>{el.innerHTML='หน้าแรก'}});await app.App.afterLogin(me('USER'),null,catalog);
+ let ready=false;const wait=app.App.loadCatalog().then(()=>ready=true);await Promise.resolve();assert.equal(ready,false);assert.equal(e.calls.length,0);
+ release({materials:[],units:[],categories:[]});await wait;assert.equal(ready,true);
+});
+test('catalog failure keeps the authenticated home available and permits a later material retry',async()=>{
+ const e=fixture(),app=e.app();app.App.view('home',{render:async el=>{el.innerHTML='หน้าแรกพร้อมใช้'}});
+ await app.App.afterLogin(me('USER'),null,Promise.resolve(null));await new Promise(setImmediate);assert.match(e.document.querySelector('#view').textContent,/พร้อมใช้/);
+ e.API.call=async()=>({materials:[{mat_id:'RETRY'}],units:[],categories:[]});await app.App.loadCatalog();assert.equal(app.App.S.idx.RETRY.mat_id,'RETRY');
+});
+test('late catalog from a replaced session is not indexed or stored for the new session',async()=>{
+ const e=fixture(),app=e.app();let release;app.App.view('home',{render:async()=>{}});await app.App.afterLogin(me('USER'),null,new Promise(r=>release=r));e.setToken('different');
+ release({materials:[{mat_id:'PRIVATE'}],units:[],categories:[]});await new Promise(setImmediate);assert.equal(app.App.S.catalog,null);assert.equal(app.App.S.idx.PRIVATE,undefined);
+});

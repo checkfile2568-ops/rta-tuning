@@ -3,7 +3,8 @@
 'use strict';
 App.view('dash', {
   title: 'ประวัติและสถิติ',
-  render: async function (el) {
+  render: async function (el, params) {
+    if (params && params[0] === 'approved' && ApprovedArchives.allowed()) return ApprovedArchives.render(el);
     el.classList.add('bento-surface');
     const S = App.S;
     const F = S.forms.dash = S.forms.dash || { dept: S.user.dept_id || 'ALL', fy: U.fy(), tab: 'hist', q: '' };
@@ -13,7 +14,7 @@ App.view('dash', {
       '<div class="row" style="margin-bottom:14px"><select class="input" id="dp" style="width:auto;min-width:220px"><option value="ALL">ทั้งศาล</option>' +
       S.depts.map(function (d) { return '<option value="' + U.esc(d.dept_id) + '"' + (d.dept_id === F.dept ? ' selected' : '') + '>' + U.esc(d.name) + (d.dept_id === S.user.dept_id ? ' (ส่วนงานของฉัน)' : '') + '</option>'; }).join('') + '</select>' +
       '<select class="input" id="fy" style="width:auto">' + [fyNow, fyNow - 1, fyNow - 2].map(function (y) { return '<option value="' + y + '"' + (y === F.fy ? ' selected' : '') + '>ปีงบประมาณ ' + y + '</option>'; }).join('') + '</select>' +
-      '<span class="spacer"></span><div class="seg" id="tab"><button data-t="hist">ประวัติการเบิก</button><button data-t="stat">สรุปสถิติ</button></div></div><div id="body"><div class="skel"></div><div class="skel"></div></div>';
+      '<span class="spacer"></span><div class="seg" id="tab"><button data-t="hist">ประวัติการเบิก</button><button data-t="stat">สรุปสถิติ</button></div>' + (ApprovedArchives.allowed() ? '<a class="btn" href="#/dash/approved">' + ICON('doc') + 'คำขอที่อนุมัติแล้ว</a>' : '') + '</div><div id="body"><div class="skel"></div><div class="skel"></div></div>';
     if (F.dept === 'ALL') U.$('#dp').value = 'ALL';
     let d = null;
     const historyExpected = function () {

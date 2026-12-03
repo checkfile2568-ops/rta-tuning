@@ -84,24 +84,27 @@ App.view('home', {
     if (u.role === 'ADMIN') return Admin.home(el);
     el.classList.add('bento-surface');
     const nDraft = Req.cartCount();
-    const freq = (S.me.frequent || []).map(function (id) { return S.idx[id]; }).filter(Boolean);
     const pending = (c.myPending || 0) + (c.myReady || 0) + (c.myReturned || 0);
-    const favs = (S.me.favorites || []).map(function (id) { return S.idx[id]; }).filter(Boolean);
     el.innerHTML = '<section class="bento-welcome"><div class="welcome-copy"><span class="bento-eyebrow">พื้นที่ทำงานของคุณ</span>' + U.greetingHtml() + '<h2>' + U.nameHtml(u) + '</h2><p>' + U.esc(u.dept_name || '') + ' · ' + U.esc(App.ROLE_TH[u.role]) + '</p></div><div class="welcome-side">' + U.periodArt() +
       '<a class="btn gold lg" href="#/req">' + ICON('box') + 'เบิกวัสดุ</a></div></section>' + RW.banner('home') +
       '<nav class="bento-grid bento-menu bento-user-menu" aria-label="งานของฉัน"><a class="card" href="#/my">' + ICON('doc', 'ic') + (pending ? '<span class="task-count" aria-label="มีคำขอค้าง ' + pending + ' ใบ">' + U.n(pending) + '</span>' : '') + '<h3>คำขอของฉัน</h3><p>ติดตามการจัดเตรียมและการส่งมอบ</p></a><a class="card" href="#/dash">' + ICON('chart', 'ic') + '<h3>ประวัติการเบิก</h3><p>ตรวจรายการและสถิติตามสิทธิ์</p></a><a class="card" href="#/profile">' + ICON('user', 'ic') + '<h3>ข้อมูลของฉัน</h3><p>ตรวจส่วนงาน ตำแหน่ง และ PIN</p></a></nav>' +
       (c.myReturned ? '<div class="notice warn returned-notice">' + ICON('alert') + '<div><b>มีใบที่ส่งกลับแก้ไข ' + c.myReturned + ' ใบ</b>แก้ไขตามหมายเหตุแล้วยื่นใบเดิมอีกครั้ง <a href="#/my">แก้ไขใบเบิก</a></div></div>' : '') +
       (c.myReady ? '<div class="notice info">' + ICON('truck') + '<div><b>มีของพร้อมรับ ' + c.myReady + ' ใบ</b>ติดต่อรับที่งานพัสดุ <a href="#/my">ดูรายการ</a></div></div>' : '') +
       (nDraft ? '<div class="notice ok">' + ICON('cart') + '<div><b>มีร่างคำขอ ' + nDraft + ' รายการ</b>ยังไม่ได้ส่ง <a href="#/cart">ทำต่อ</a></div></div>' : '') +
-      (favs.length ? '<div class="card"><div class="row"><h3 style="margin:0">รายการโปรด</h3><span class="spacer"></span><a class="small" href="#/req" data-fav-tab>ดูทั้งหมด</a></div><div class="chips quick-add" id="favs">' + favs.map(function (m) {
-        return '<button class="chip fav" data-id="' + U.esc(m.mat_id) + '">★ ' + U.esc(m.name) + '</button>';
-      }).join('') + '</div></div>' : '') +
-      (freq.length ? '<div class="card"><h3>ใช้บ่อย</h3><div class="chips quick-add" id="freq">' + freq.map(function (m) {
-        return '<button class="chip" data-id="' + U.esc(m.mat_id) + '">+ ' + U.esc(m.name) + '</button>';
-      }).join('') + '</div></div>' : '') +
+      '<div id="home-quick"></div>' +
       '<div id="active"></div><div class="card"><div class="row"><h3 style="margin:0">คำขอล่าสุด</h3><span class="spacer"></span><button class="btn sm" id="again">' + ICON('copy') + 'เบิกเหมือนครั้งก่อน</button></div><div id="latest"><div class="skel"></div><div class="skel"></div></div></div>';
-    const fv = U.$('[data-fav-tab]');
-    if (fv) fv.onclick = function () { S.forms.req = { q: '', cat: 'fav' }; };
+    const quick = el.querySelector('#home-quick');
+    const drawQuick = function () {
+      const freq = (S.me.frequent || []).map(function (id) { return S.idx[id]; }).filter(Boolean);
+      const favs = (S.me.favorites || []).map(function (id) { return S.idx[id]; }).filter(Boolean);
+      quick.innerHTML = (favs.length ? '<div class="card"><div class="row"><h3 style="margin:0">รายการโปรด</h3><span class="spacer"></span><a class="small" href="#/req" data-fav-tab>ดูทั้งหมด</a></div><div class="chips quick-add" id="favs">' + favs.map(function (m) {
+        return '<button class="chip fav" data-id="' + U.esc(m.mat_id) + '">★ ' + U.esc(m.name) + '</button>';
+      }).join('') + '</div></div>' : '') + (freq.length ? '<div class="card"><h3>ใช้บ่อย</h3><div class="chips quick-add" id="freq">' + freq.map(function (m) {
+        return '<button class="chip" data-id="' + U.esc(m.mat_id) + '">+ ' + U.esc(m.name) + '</button>';
+      }).join('') + '</div></div>' : '');
+    };
+    drawQuick();
+    if (!S.catalog) document.addEventListener('catalog', function ready() { document.removeEventListener('catalog', ready); if (el.isConnected) drawQuick(); });
     const quickAdd = function (e) {
       const b = e.target.closest('[data-id]');
       if (!b) return;
@@ -110,7 +113,10 @@ App.view('home', {
       Req.setQty(m.mat_id, (S.cart[m.mat_id] || 0) + 1);
       U.toast('เพิ่ม ' + m.name + ' ลงตะกร้า', 'ok', 1500);
     };
-    U.$$('.quick-add', el).forEach(function (x) { x.onclick = quickAdd; });
+    quick.onclick = function (e) {
+      if (e.target.closest('[data-fav-tab]')) S.forms.req = { q: '', cat: 'fav' };
+      else quickAdd(e);
+    };
     let mine = [];
     const latest = el.querySelector('#latest');
     try { mine = await Smooth.homeRead('myRequests', { limit: 5 }); } catch (e) { if (el.isConnected) latest.innerHTML = App.errorBox(e); return; }
