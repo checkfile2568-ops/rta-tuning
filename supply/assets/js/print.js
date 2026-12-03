@@ -181,7 +181,27 @@ const PrintDoc = (function () {
     Promise.all(imgs.map(function (im) { return im.decode ? im.decode().catch(function () {}) : null; }))
       .then(function () { setTimeout(function () { window.print(); }, 50); });
   }
-  return { reqSheet: reqSheet, pickSheet: pickSheet, print: print, pagesOf: pagesOf, fitText: fitText, OFFICIAL: OFFICIAL, stamp: stamp,
+  function updateSignatures(root, request, qr) {
+    const fresh = document.createElement('div'); fresh.innerHTML = reqSheet(request, qr);
+    const current = root.querySelector('.sheet.req'), next = fresh.querySelector('.sheet.req');
+    const body = function (sheet) {
+      const copy = sheet.cloneNode(true);
+      copy.querySelectorAll('.sign,.recv,.es-edit-note,.pagefoot').forEach(function (node) { node.remove(); });
+      return copy.innerHTML;
+    };
+    // If the preparation read found newer quantities/metadata, refresh only the
+    // document preview. Otherwise keep its sheet, table and scroll position intact.
+    if (!current || !next || body(current) !== body(next)) { root.innerHTML = fresh.innerHTML; return; }
+    ['.sign', '.recv'].forEach(function (selector) {
+      const before = current.querySelector(selector), after = next.querySelector(selector);
+      if (before && after && before.innerHTML !== after.innerHTML) { before.className = after.className; before.innerHTML = after.innerHTML; }
+    });
+    const oldNote = current.querySelector('.es-edit-note'), note = next.querySelector('.es-edit-note');
+    if (oldNote && !note) oldNote.remove();
+    else if (!oldNote && note) current.insertBefore(note, current.querySelector('.pagefoot'));
+    else if (oldNote && note) oldNote.textContent = note.textContent;
+  }
+  return { reqSheet: reqSheet, updateSignatures: updateSignatures, pickSheet: pickSheet, print: print, pagesOf: pagesOf, fitText: fitText, OFFICIAL: OFFICIAL, stamp: stamp,
            loadTemplates: loadTemplates, slipMargins: slipMargins, slipStamp: slipStamp };
 })();
 
@@ -190,7 +210,7 @@ App.view('print', {
   render: async function (el, params) {
     el.innerHTML = '<div class="page-h row noprint"><div><h1>ใบเบิกวัสดุ</h1><p>ตรวจตัวอย่างก่อนพิมพ์ · บันทึกเป็น PDF ได้จากหน้าต่างพิมพ์</p></div><span class="spacer"></span>' +
       '<button class="btn" onclick="history.back()">กลับ</button><button class="btn primary lg" id="pr">' + ICON('print') + 'พิมพ์ / บันทึก PDF</button></div><div class="print-preview" id="pv"><div class="skel"></div></div>';
-    let html = '', margin = App.S.cfg.print_margin_cm || 2, landscape = false, slip = false, one = null;
+    let html = '', margin = App.S.cfg.print_margin_cm || 2, landscape = false, slip = false, one = null, oneQr = '';
     if (params[0] === 'monthly') {
       const M = App.S.forms.monthlyPrint;
       if (!M || !M.rep) { location.replace('#/monthly'); return; }
@@ -220,7 +240,8 @@ App.view('print', {
     } else {
       const both = await Promise.all([API.call('getRequest', { req_id: params[0] }), PrintDoc.loadTemplates()]);
       const r = both[0];
-      html = PrintDoc.reqSheet(r, await U.qrSvg(U.reqLink(r.req_id)));
+      oneQr = await U.qrSvg(U.reqLink(r.req_id));
+      html = PrintDoc.reqSheet(r, oneQr);
       slip = true; one = r;
     }
     if (slip && ReqTextEdit.canEdit()) {
@@ -229,7 +250,6 @@ App.view('print', {
       b.innerHTML = ICON('edit') + 'ตั้งค่าใบเบิก';
       U.$('#pr').parentNode.insertBefore(b, U.$('#pr'));
     }
-    if (one) await ESign.printButton(one, U.$('#pr').parentNode, function () { App.render(); });
     const pv = U.$('#pv');
     pv.innerHTML = html;
     const fit = function () {
@@ -248,10 +268,10 @@ App.view('print', {
     fit();
     window.addEventListener('resize', fit);
     // ใบเบิก: ขอบตามระเบียบงานสารบรรณ · ข้อความซ้ายล่างทุกหน้า · เลขหน้าเมื่อมีมากกว่า 1 หน้า (พิมพ์ใบเดียว)
-    const sheets = U.$$('.sheet', pv);
     const margins = slip ? PrintDoc.slipMargins() : [margin, margin, margin, margin];
     // นับหน้าหลังโหลดฟอนต์เสร็จ (ฟอนต์สำรองกว้างกว่า ทำให้นับเกิน)
     const count = function () {
+      const sheets = U.$$('.sheet', pv);
       PrintDoc.fitText(pv);
       const n = sheets.length === 1 ? PrintDoc.pagesOf(sheets[0], margins, landscape) : 1;
       const pg = sheets.length === 1 ? U.$('.pgno', sheets[0]) : null;
@@ -259,6 +279,12 @@ App.view('print', {
       return n;
     };
     if (document.fonts && document.fonts.ready) document.fonts.ready.then(count); else count();
+    if (one) await ESign.printButton(one, U.$('#pr').parentNode, function (fresh) {
+      if (!el.isConnected) return;
+      // Compatibility with the previous backend until its deployment is updated.
+      if (!fresh) { App.render(); return; }
+      one = fresh; PrintDoc.updateSignatures(pv, one, oneQr); fit(); count();
+    });
     U.$('#pr').onclick = function () {
       const n = count();
       // พิมพ์จากหน้าตัวอย่างที่ปรับขนาดตัวอักษรแล้ว (ตัดการย่อขนาดหน้าจอออก)

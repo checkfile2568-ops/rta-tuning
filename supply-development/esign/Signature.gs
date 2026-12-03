@@ -169,6 +169,24 @@ function esRequestSign_(ctx, d, w) {
   esStoreSign_(ctx, r, slot, rec, w);
   return { req_id: r.req_id, signed: true, slot: slot, signed_at: rec.signed_at };
 }
+/** Attach preview data AFTER commit, outside OP_LOG/result cache size limits. */
+function esSignResponse_(ctx, d, result) {
+  if (d.return_request !== true || !result || !result.signed) return result;
+  const out = Object.assign({}, result);
+  try { resetDb_(); out.request = esGetRequest_(ctx, { req_id: out.req_id }); }
+  catch (e) { out.preview_warning = 'บันทึกลายเซ็นแล้ว แต่เตรียมตัวอย่างพิมพ์ไม่สำเร็จ กรุณาเปิดใบล่าสุด'; }
+  return out;
+}
+/** One authorized read for the dialog; never return a saved image for another slot/owner. */
+function esSignContext_(ctx, d) {
+  const r = mustReq_(d.req_id), slot = String(d.slot || 'REQ');
+  esSignAllowed_(ctx.user, r, slot);
+  if (String(cfg_('req_sign_mode', 'PAPER')) !== 'ESIGN') throw appErr_('SIGN_DISABLED', 'ขณะนี้ใช้ใบเบิกแบบกระดาษ');
+  return {
+    request: esGetRequest_(ctx, { req_id: r.req_id }),
+    saved: slot === 'RECV' ? {} : esMySignature_(ctx, { for_request: slot === 'REQ', req_id: r.req_id })
+  };
+}
 function esWorkflowSign_(ctx, d, w, out, slot) {
   if (!d.sign) return out;
   const r = mustReq_(out.req_id || d.req_id);
@@ -207,7 +225,8 @@ function esMe_(ctx) {
   const out = apiMe_(ctx), owner = esOwner_(ctx.user), sig = esFindSigner_(owner.type, owner.id);
   out.cfg.req_sign_mode = String(cfg_('req_sign_mode', 'PAPER'));
   out.cfg.req_sign_method = String(cfg_('req_sign_method', 'SAVED'));
-  out.cfg.esign_version = '1.13.0'; out.user.has_sig = !!(sig && sig.sig_png);
+  out.cfg.esign_version = '1.14.0'; out.user.has_sig = !!(sig && sig.sig_png);
+  out.cfg.esign_context_version = 1;
   out.departments.forEach(function (d) { const r = find_('DEPARTMENTS', d.dept_id); d.signer_name = r.signer_name || ''; d.signer_position = r.signer_position || ''; });
   return out;
 }

@@ -53,10 +53,10 @@ const ESign = (function () {
       const previous = document.activeElement; document.body.appendChild(wrap);
       const $ = function (q) { return wrap.querySelector(q); }, canvas = $('canvas'), g = canvas.getContext('2d');
       g.strokeStyle = '#10294b'; g.fillStyle = '#10294b'; g.lineWidth = 2.5; g.lineCap = 'round'; g.lineJoin = 'round';
-      let drawing = false, changed = false;
+      let drawing = false, changed = false, writing = false, uncertain = false;
       function finish(value) { $('input[name=pin]').value = ''; wrap.remove(); document.removeEventListener('keydown', keys); if (previous && previous.isConnected) previous.focus(); resolve(value); }
       function keys(e) {
-        if (e.key === 'Escape') finish(null);
+        if (e.key === 'Escape' && !writing) finish(null);
         if (e.key === 'Tab') {
           const all = Array.from(wrap.querySelectorAll('button,input')).filter(function (x) { return !x.disabled && x.getClientRects().length; });
           const first = all[0], last = all[all.length - 1];
@@ -71,7 +71,7 @@ const ESign = (function () {
       }
       function preview() { const box = $('[data-import]'); box.hidden = !png; box.innerHTML = validPng(png) ? '<img src="' + png + '" alt="ภาพลายเซ็นที่เลือก">' : ''; }
       function point(e) { const b = canvas.getBoundingClientRect(); return [(e.clientX - b.left) * canvas.width / b.width, (e.clientY - b.top) * canvas.height / b.height]; }
-      canvas.onpointerdown = function (e) { e.preventDefault(); canvas.setPointerCapture(e.pointerId); drawing = true; changed = true; png = ''; preview(); const p = point(e); g.beginPath(); g.arc(p[0], p[1], 1.25, 0, Math.PI * 2); g.fill(); g.beginPath(); g.moveTo(p[0], p[1]); };
+      canvas.onpointerdown = function (e) { if (writing || uncertain) return; e.preventDefault(); canvas.setPointerCapture(e.pointerId); drawing = true; changed = true; png = ''; preview(); const p = point(e); g.beginPath(); g.arc(p[0], p[1], 1.25, 0, Math.PI * 2); g.fill(); g.beginPath(); g.moveTo(p[0], p[1]); };
       canvas.onpointermove = function (e) { if (!drawing) return; e.preventDefault(); const p = point(e); g.lineTo(p[0], p[1]); g.stroke(); };
       canvas.onpointerup = canvas.onpointercancel = canvas.onlostpointercapture = function () { drawing = false; };
       $('[data-clear]').onclick = function () { g.clearRect(0, 0, 600, 200); png = ''; changed = false; preview(); };
@@ -83,11 +83,12 @@ const ESign = (function () {
         finally { importing = false; $('[type=submit]').disabled = false; this.value = ''; }
       };
       wrap.querySelectorAll('[data-method]').forEach(function (b) { b.onclick = function () { method = b.dataset.method; show(); }; });
-      $('[data-cancel]').onclick = function () { finish(null); };
-      $('form').onsubmit = function (e) {
-        e.preventDefault(); if (importing) return;
+      $('[data-cancel]').onclick = function () { if (!writing) finish(null); };
+      $('form').onsubmit = async function (e) {
+        e.preventDefault(); if (importing || writing || uncertain) return;
+        let data;
         try {
-          const data = { method: method };
+          data = { method: method };
           if (method === 'SAVED') {
             if (!validPng(opt.saved)) throw new Error('ยังไม่มีลายเซ็นที่บันทึกไว้ กรุณาเลือกเซ็นบนจอหรือนำเข้าภาพ');
             if (!/^\d{4}$/.test($('[name=pin]').value)) throw new Error('กรอก PIN 4 หลัก');
@@ -97,28 +98,77 @@ const ESign = (function () {
             if (!opt.manage && !validPng(data.png)) throw new Error('กรุณาเซ็นบนจอหรือนำเข้าภาพ');
           }
           if (opt.manage && opt.dept) { data.signer_name = $('[name=signer_name]').value; data.signer_position = $('[name=signer_position]').value; }
-          finish(data);
-        } catch (error) { $('.modal-err').textContent = error.message; }
+          if (!opt.commit) { finish(data); return; }
+          writing = true; drawing = false; wrap.setAttribute('aria-busy', 'true');
+          $('input[name=pin]').value = '';
+          wrap.querySelectorAll('button,input').forEach(function (x) { x.disabled = true; });
+          $('[type=submit]').textContent = 'กำลังบันทึกลายเซ็น…';
+          $('.modal-err').textContent = '';
+          const result = await opt.commit(data);
+          finish(result);
+        } catch (error) {
+          uncertain = /^(NETWORK|BAD_RESPONSE|NEEDS_REPAIR|SIGN_STALE|SIGNER_CHANGED|SIGN_DISABLED|FORBIDDEN|BAD_STATUS|LOCKED)$/.test(error.code || '');
+          $('.modal-err').textContent = /^(NETWORK|BAD_RESPONSE|NEEDS_REPAIR)$/.test(error.code || '') ? 'ยังไม่ทราบผลบันทึก กรุณาปิดแล้วเปิดใบล่าสุดเพื่อตรวจสอบก่อนลงนามซ้ำ' : error.message;
+          if (opt.commit) {
+            $('input[name=pin]').value = ''; wrap.removeAttribute('aria-busy');
+            wrap.querySelectorAll('button,input').forEach(function (x) { x.disabled = uncertain; });
+            $('[data-cancel]').disabled = false;
+            $('[type=submit]').textContent = 'ยืนยันลงนาม';
+          }
+        } finally {
+          writing = false;
+          if (opt.commit && data) delete data.pin;
+        }
       };
       preview(); show(); $('[data-cancel]').focus();
     });
   }
-  async function sign(reqId, slot) {
+  async function prepareSign(reqId, slot) {
+    const wrap = document.createElement('div'), previous = document.activeElement;
+    wrap.className = 'modal-wrap esign-wrap';
+    wrap.innerHTML = '<section class="modal esign-modal" role="dialog" aria-modal="true" aria-labelledby="es-prepare-title"><h3 id="es-prepare-title">ลงนาม · ' + U.esc(labels[slot] || '') + '</h3><div class="modal-body"><p role="status" aria-live="polite">กำลังเตรียมข้อมูลลงนาม…</p><div class="modal-actions"><button type="button" class="btn ghost">ยกเลิก</button></div></div></section>';
+    let cancelled = false, closed = false;
+    function close() { if (closed) return; closed = true; wrap.remove(); document.removeEventListener('keydown', keys); if (previous && previous.isConnected) previous.focus(); }
+    function cancel() { cancelled = true; close(); }
+    function keys(e) {
+      if (e.key === 'Escape') { e.stopImmediatePropagation(); cancel(); }
+      if (e.key === 'Tab') { e.preventDefault(); wrap.querySelector('button').focus(); }
+    }
+    wrap.querySelector('button').onclick = cancel;
+    document.body.appendChild(wrap); document.addEventListener('keydown', keys); wrap.querySelector('button').focus();
+    try {
+      let value;
+      if (App.S.cfg.esign_context_version >= 1) value = await API.call('signContext', { req_id: reqId, slot: slot });
+      else {
+        const request = await API.call('getRequest', { req_id: reqId });
+        if ((request.sign_slots || []).indexOf(slot) < 0) throw new Error('ไม่มีสิทธิ์ลงนามในช่องนี้');
+        const saved = slot === 'RECV' ? {} : await API.call('mySignature', { for_request: slot === 'REQ', req_id: reqId });
+        value = { request: request, saved: saved };
+      }
+      return cancelled ? null : value;
+    } catch (e) { if (!cancelled) throw e; return null; }
+    finally { close(); }
+  }
+  async function sign(reqId, slot, ready) {
     if (!enabled()) return;
-    const r = await API.call('getRequest', { req_id: reqId });
+    const context = await prepareSign(reqId, slot);
+    if (!context) return;
+    const r = context.request;
     if ((r.sign_slots || []).indexOf(slot) < 0) throw new Error('ไม่มีสิทธิ์ลงนามในช่องนี้');
-    let saved = {};
-    if (slot !== 'RECV') saved = await API.call('mySignature', { for_request: slot === 'REQ', req_id: reqId });
+    const saved = context.saved || {};
+    if (ready) ready(r);
     const deptRequest = slot === 'REQ' && (!String(r.requester_position || '').trim() || String(r.requester_position).trim() === '-');
     const displayName = slot === 'RECV' ? r.receiver_name : slot === 'REQ' ? (deptRequest ? r.signer_name || saved.signer_name : r.requester_name) : slot === 'APPR' ? r.approved_by_name : r.issuer_name;
     const displayPosition = slot === 'REQ' ? (deptRequest ? r.signer_position || saved.signer_position : r.requester_position) : slot === 'APPR' ? r.approved_position : saved.signer_position;
-    const choice = await choose({ title: 'ลงนาม · ' + labels[slot], saved: saved.sig_png, receiver: slot === 'RECV',
-      signer_name: displayName, signer_position: slot === 'RECV' ? '' : displayPosition });
-    if (!choice) return;
-    try {
-      await API.write('requestSign', Object.assign({ req_id: reqId, slot: slot, expected_hash: r.sign_content_hash }, choice));
-      U.toast('บันทึกลายเซ็นพร้อมวันเวลาแล้ว', 'ok'); return true;
-    } finally { delete choice.pin; }
+    return choose({ title: 'ลงนาม · ' + labels[slot], saved: saved.sig_png, receiver: slot === 'RECV',
+      signer_name: displayName, signer_position: slot === 'RECV' ? '' : displayPosition,
+      commit: async function (choice) {
+        const payload = Object.assign({ req_id: reqId, slot: slot, expected_hash: r.sign_content_hash, return_request: true }, choice);
+        try {
+          const result = await API.write('requestSign', payload);
+          U.toast(result.preview_warning || 'บันทึกลายเซ็นพร้อมวันเวลาแล้ว', result.preview_warning ? 'warn' : 'ok'); return result;
+        } finally { delete payload.pin; delete choice.pin; }
+      } });
   }
   async function afterAction(reqId, slot) {
     if (!enabled()) return;
@@ -152,7 +202,7 @@ const ESign = (function () {
       catch (er) { U.toast(er.message, 'err'); } finally { button.disabled = false; }
     };
   }
-  async function printButton(r, parent, reload) {
+  async function printButton(r, parent, update) {
     if (!enabled() || !r.sign_slots || !r.sign_slots.length) return;
     const button = document.createElement('button'); button.type = 'button'; button.className = 'btn'; button.textContent = 'ลายเซ็นอิเล็กทรอนิกส์ (e-Signature)'; parent.appendChild(button);
     button.onclick = async function () {
@@ -163,7 +213,8 @@ const ESign = (function () {
           const selected = await U.modal({ title: 'เลือกช่องลงนาม', ok: 'ดำเนินการ', html: '<label class="field"><span>ลงนามในช่อง</span><select name="slot" class="input">' + r.sign_slots.map(function (s) { return '<option value="' + s + '">' + labels[s] + (r.signs[s] ? ' (ลงนามใหม่)' : '') + '</option>'; }).join('') + '</select></label>' });
           if (!selected) return; slot = selected.slot;
         }
-        if (await sign(r.req_id, slot)) reload();
+        const result = await sign(r.req_id, slot, function (fresh) { r = fresh; update(fresh); });
+        if (result) { if (result.request) { r = result.request; update(r); } else update(null); }
       } catch (e) { U.toast(e.message, 'err', 6000); } finally { button.disabled = false; }
     };
   }
