@@ -122,6 +122,7 @@ const App = (function () {
       '<div class="main"><header class="mhead"><img class="mhead-seal" src="assets/img/court-seal.webp" alt="ตราศาลจังหวัดลพบุรี" width="172" height="240"><div><b>' + U.brk(U.APP_NAME) + '</b><span>' + U.esc(S.cfg.org_name || 'ศาลจังหวัดลพบุรี') + '</span></div>' +
       '<button class="userbtn" data-act="usermenu" aria-label="เมนูผู้ใช้">' + ICON('user') + ICON('chev') + '</button></header>' +
       '<div class="topbar"><span>' + today + '</span><button class="userbtn" data-act="usermenu"><span class="avatar">' + U.esc(init) + '</span>' + U.nameHtml(u) + '</button></div>' +
+      '<div class="route-progress" id="route-progress" hidden role="status" aria-live="polite"><span class="sr-only">กำลังโหลดข้อมูล</span><i aria-hidden="true"></i></div>' +
       (v.cart ? '<div class="with-cart"><main class="content" id="view"></main><aside class="cart-panel" id="cartpanel" aria-label="ตะกร้า"></aside></div>'
               : '<main class="content" id="view"></main>') +
       '</div>' +
@@ -144,7 +145,7 @@ const App = (function () {
     const v = views[route];
     document.title = (v.title || '') + ' · ' + U.APP_NAME;
     const el = $('#view');
-    const done = Smooth.routeLoading(el, route);
+    const done = Smooth.routeLoading(el);
     Smooth.metrics(null);
     window.scrollTo(0, 0);
     try { await v.render(el, parts.slice(1)); }

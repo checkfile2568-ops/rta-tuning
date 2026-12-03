@@ -1,4 +1,4 @@
-<!doctype html><html lang="th"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><base href="https://checkfile2568-ops.github.io/rta-tuning/supply/"><title>ตัวอย่างเส้นทองรอบกรอบ · ระบบวัสดุ 1.19.0</title><style>/* ระบบเบิกวัสดุ · app.css — พื้นสว่าง โทนกรมท่า-ทอง อ่านง่าย ใช้ได้ทั้งมือถือแนวตั้ง/แนวนอน แท็บเล็ต และคอมพิวเตอร์ */
+<!doctype html><html lang="th"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><base href="https://checkfile2568-ops.github.io/rta-tuning/supply/"><title>ตัวอย่างเมนูและแถบโหลด · ระบบวัสดุ 1.19.1</title><style>/* ระบบเบิกวัสดุ · app.css — พื้นสว่าง โทนกรมท่า-ทอง อ่านง่าย ใช้ได้ทั้งมือถือแนวตั้ง/แนวนอน แท็บเล็ต และคอมพิวเตอร์ */
 
 /* ---------- ฟอนต์ (ฝังใน repo — Noto Sans Thai สำหรับหน้าจอ, OFL) ---------- */
 @font-face { font-family: 'NotoThai'; font-weight: 400; font-display: swap; src: url(https://checkfile2568-ops.github.io/rta-tuning/supply/assets/fonts/noto-sans-thai-thai-400-normal.woff2) format('woff2'); unicode-range: U+02D7, U+0303, U+0331, U+0E01-0E5B, U+200C-200D, U+25CC; }
@@ -973,12 +973,17 @@ span.nw, small.nw, .mhead b .nw, .brand .nw, .nav a .nw { display: inline !impor
 .es-file input { position:absolute; inset:0; opacity:0; cursor:pointer; width:100%; }
 @media(max-width:600px) { .esign-modal .modal-actions { flex-wrap:wrap; } .es-tabs button { flex:1; white-space:normal; } }
 
-/* 1.19.0 · Gold light follows the activated menu/frame border; no page overlay. */
-.gold-trace > svg.gold-trace-line { position: absolute; inset: 0; z-index: 2; display: block; width: 100%; height: 100%; margin: 0; padding: 0; flex: none; overflow: visible; pointer-events: none; fill: none; filter: drop-shadow(0 0 3px #f4cf6a99); }
-.gold-trace-line rect { fill: none; stroke: #e9be54; stroke-width: 2; stroke-linecap: round; stroke-dasharray: 18 82; animation: gold-border-travel 1.6s linear infinite; }
-@keyframes gold-border-travel { from { stroke-dashoffset: 100; } to { stroke-dashoffset: 0; } }
-@media (prefers-reduced-motion: reduce) { .gold-trace-line rect { animation: none; stroke-dasharray: none; } }
-@media print { .gold-trace-line { display: none !important; } }
+/* 1.19.1 · Quiet selection and a thin, nonblocking progress line below the page header. */
+.nav a, .bnav a { transition: background-color .18s ease, color .18s ease; }
+.nav a.on { background: #ffffff12; color: #f7f9fd; }
+.nav a.on::before, .bnav a.on::before { content: ''; position: absolute; left: 2px; top: 50%; width: 2px; height: 22px; border-radius: 2px; background: var(--gold); transform: translateY(-50%); }
+.bnav a { position: relative; }
+.route-progress { position: relative; height: 2px; min-height: 2px; margin-bottom: -2px; overflow: hidden; pointer-events: none; background: transparent; }
+.route-progress[hidden] { display: none !important; }
+.route-progress > i { position: absolute; top: 0; left: 0; display: block; height: 2px; width: 32%; background: linear-gradient(90deg, transparent, #c8a45a, #f4df9e, transparent); transform: translateX(-110%); animation: quiet-route-progress 1.4s ease-in-out infinite; }
+@keyframes quiet-route-progress { to { transform: translateX(420%); } }
+@media (prefers-reduced-motion: reduce) { .nav a, .bnav a { transition: none; }.route-progress > i { animation: none; transform: none; width: 100%; opacity: .6; background: var(--gold); } }
+@media print { .route-progress { display: none !important; } }
 
 /* 1.18.0 · Summary numerals retain the original navy/gold theme. */
 .metric-3d { font-variant-numeric: tabular-nums; font-feature-settings: "tnum"; }
@@ -1280,8 +1285,15 @@ span.nw, small.nw, .mhead b .nw, .brand .nw, .nav a .nw { display: inline !impor
 @container (min-width: 720px) { .ye-kpis { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
 .ye-kpis .kpi b { white-space: nowrap; font-size: clamp(1.25rem, 5.4cqi, 2rem); }
 
-.demo-note{padding:10px 16px;background:#fff3cf;color:#173b66;text-align:center;font-size:14px;position:relative;z-index:13000}.demo-note b{font-weight:700}.demo-note button{margin:5px;font-size:13px;padding:5px 10px}</style></head><body><div class="demo-note"><b>ตัวอย่าง 1.19.0 · ข้อมูลจำลองทั้งหมด</b> — พิมพ์ชื่อ “ตัวอย่าง” แล้วเลือกชื่อ · PIN 2468 · ไม่เชื่อมฐานข้อมูลจริง<br><button class="btn sm" id="demo-load">ดูหน้า PIN แบบเดิม</button><button class="btn sm" id="demo-menu">ดูเส้นทองรอบกรอบ</button><button class="btn sm" id="demo-stop">ปิดตัวอย่างโหลด</button></div><section class="card" id="demo-frame" style="max-width:450px;margin:12px auto"><b>ตัวอย่างกรอบเมนู</b><p class="small muted" style="margin:0">กดดูเส้นทองรอบกรอบ · ปุ่มนี้และกรอบตัวอย่างมีเฉพาะหน้านี้</p></section><div id="root"></div><script>
-window.APP_CONFIG={APP_NAME:'ระบบบริหารวัสดุสำนักงาน',VERSION:'1.19.0 · ตัวอย่าง'};
+/* 1.19.1 · Softer depth and a restrained press response on actionable cards. */
+.bento-grid .card, .bento-metrics .kpi { box-shadow: 0 4px 16px #0e2a4d0a; }
+.bento-menu a.card, .bento-metrics a.kpi { transition: transform .16s ease, box-shadow .16s ease, border-color .16s ease; }
+@media (hover: hover) { .bento-menu a.card:hover { transform: translateY(-2px); box-shadow: 0 8px 20px #0e2a4d0e; } }
+.bento-menu a.card:active, .bento-metrics a.kpi:active { transform: translateY(1px) scale(.995); box-shadow: 0 2px 7px #0e2a4d10; }
+@media (prefers-reduced-motion: reduce) { .bento-menu a.card, .bento-metrics a.kpi { transition: none; }.bento-menu a.card:hover, .bento-menu a.card:active, .bento-metrics a.kpi:active { transform: none; } }
+
+.demo-note{padding:10px 16px;background:#fff3cf;color:#173b66;text-align:center;font-size:14px;position:relative;z-index:13000}.demo-note b{font-weight:700}.demo-note button{margin:5px;font-size:13px;padding:5px 10px}</style></head><body><div class="demo-note"><b>ตัวอย่าง 1.19.1 · ข้อมูลจำลองทั้งหมด</b> — พิมพ์ชื่อ “ตัวอย่าง” แล้วเลือกชื่อ · PIN 2468 · ไม่เชื่อมฐานข้อมูลจริง<br><button class="btn sm" id="demo-load">ดูหน้า PIN แบบเดิม</button><button class="btn sm" id="demo-menu">ดูแถบโหลด</button><button class="btn sm" id="demo-stop">ปิดตัวอย่างโหลด</button></div><section class="card" id="demo-frame" style="max-width:450px;margin:12px auto"><b>ตัวอย่างกรอบเมนู</b><p class="small muted" style="margin:0">กดดูแถบโหลด · ปุ่มนี้และกรอบตัวอย่างมีเฉพาะหน้านี้</p></section><div id="root"></div><script>
+window.APP_CONFIG={APP_NAME:'ระบบบริหารวัสดุสำนักงาน',VERSION:'1.19.1 · ตัวอย่าง'};
 const demoStore=new Map();
 const Store={ls:{get:(k,d)=>demoStore.has(k)?demoStore.get(k):d,set:(k,v)=>{demoStore.set(k,v);return true},del:k=>demoStore.delete(k)},get:async()=>null,set:()=>{},clearCatalogs:()=>{},resume:{take:()=>false,mark:()=>{}}};
 const Outbox={load:()=>{},pending:()=>[],resumeAll:async()=>[]};
@@ -1296,7 +1308,7 @@ const API={token:()=>demoToken,setToken:t=>demoToken=t,scope:()=>'',epoch:()=>''
  if(!demoToken)throw new Error('กรุณาใส่ PIN ตัวอย่าง');
  if(action==='me')return{user:demoUser,cfg:{org_name:'ศาลจังหวัดลพบุรี',cost_method:'AVG'},counts:{},departments:[{dept_id:'DEMO',name:'ส่วนงานตัวอย่าง'}]};
  if(action==='catalog')return{version:1,materials:[],units:[],categories:[]};
- if(action==='dashboard')return JSON.parse(JSON.stringify(demoDashboard));
+ if(action==='dashboard')return Object.assign(JSON.parse(JSON.stringify(demoDashboard)),{fy:data&&data.fy||2570,dept_name:'ส่วนงานตัวอย่าง'});
  throw new Error('หน้านี้ใช้แสดงตัวอย่างหน้าแรกและสถิติเท่านั้น');
 },write:async()=>{throw new Error('ตัวอย่างนี้ไม่บันทึกข้อมูล')}};
 const RealTrial={banner:()=>''},Training={banner:()=>''};
@@ -1550,12 +1562,11 @@ const U = (function () {
   return U;
 })();
 
-/* 1.19.0 · Original PIN loading, gold menu borders, authenticated home prefetch and counters. */
+/* 1.19.1 · Original PIN loading, subtle route progress, authenticated home prefetch and counters. */
 'use strict';
 const Smooth = (function () {
   let warm = null, stopMetrics = function () {};
   let assetWarm = false, currentRoute = null, loginTimer = null, loginPhase = 0;
-  const traces = new WeakMap();
   function prepareAssets() {
     if (assetWarm) return;
     assetWarm = true;
@@ -1570,42 +1581,6 @@ const Smooth = (function () {
     if (window.requestIdleCallback) window.requestIdleCallback(prepare, { timeout: 2000 });
     else setTimeout(prepare, 1200);
   }
-  function traceMenu(el) {
-    if (!el) return function () {};
-    if (traces.has(el)) traces.get(el)();
-    const style = window.getComputedStyle ? window.getComputedStyle(el) : null;
-    const oldPosition = el.style.position;
-    const positioned = !style || style.position === 'static';
-    if (positioned) el.style.position = 'relative';
-    const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-    svg.setAttribute('class', 'gold-trace-line'); svg.setAttribute('aria-hidden', 'true'); svg.setAttribute('focusable', 'false');
-    const rect = document.createElementNS('http://www.w3.org/2000/svg', 'rect');
-    rect.setAttribute('x', '2'); rect.setAttribute('y', '2'); rect.setAttribute('pathLength', '100');
-    const size = function () {
-      const box = el.getBoundingClientRect ? el.getBoundingClientRect() : {};
-      rect.setAttribute('width', Math.max(0, (el.offsetWidth || box.width || 200) - 4));
-      rect.setAttribute('height', Math.max(0, (el.offsetHeight || box.height || 80) - 4));
-      const radius = style ? parseFloat(style.borderTopLeftRadius) : 12;
-      rect.setAttribute('rx', Math.max(0, (Number.isFinite(radius) ? radius : 12) - 2));
-    };
-    svg.appendChild(rect); el.appendChild(svg); el.classList.add('gold-trace'); size();
-    const resize = window.ResizeObserver ? new window.ResizeObserver(size) : null;
-    if (resize) resize.observe(el);
-    const stop = function () {
-      if (traces.get(el) !== stop) return;
-      if (resize) resize.disconnect(); svg.remove(); el.classList.remove('gold-trace');
-      if (positioned && el.style.position === 'relative') el.style.position = oldPosition || '';
-      traces.delete(el);
-    };
-    traces.set(el, stop); return stop;
-  }
-  // Immediate feedback on the menu/button that was actually activated, including keyboard clicks.
-  document.addEventListener('click', function (event) {
-    if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
-    const link = event.target && event.target.closest ? event.target.closest('a[href^="#/"], .seg button, button[data-act="usermenu"], a[data-act="more"]') : null;
-    if (!link) return;
-    const stop = traceMenu(link); setTimeout(stop, 850);
-  }, true);
   function loginLoading(phase, ok) {
     clearTimeout(loginTimer);
     const seq = ++loginPhase;
@@ -1703,34 +1678,26 @@ const Smooth = (function () {
       if (media.removeEventListener) media.removeEventListener('change', reduced);
     };
   }
-  function routeLoading(el, route) {
+  function routeLoading(el) {
     if (!el) return function () {};
     if (currentRoute) currentRoute.cancel();
-    const stops = [], started = Date.now(); let frame = null, observer, timer;
-    const owner = { cancel: function () {
-      clearTimeout(timer); if (observer) observer.disconnect(); stops.splice(0).forEach(function (stop) { stop(); });
-      el.removeAttribute('aria-busy'); if (currentRoute === owner) currentRoute = null;
-    } };
-    currentRoute = owner;
-    el.setAttribute('aria-busy', 'true');
-    if (typeof route === 'string' && /^[a-z0-9-]+$/i.test(route)) {
-      document.querySelectorAll('#nav a[data-nav="' + route + '"], .bnav a[href="#/' + route + '"]').forEach(function (link) { stops.push(traceMenu(link)); });
+    let bar = document.getElementById('route-progress');
+    if (!bar) {
+      bar = document.createElement('div'); bar.id = 'route-progress'; bar.className = 'route-progress'; bar.hidden = true;
+      bar.setAttribute('role', 'status'); bar.setAttribute('aria-live', 'polite');
+      bar.innerHTML = '<span class="sr-only">กำลังโหลดข้อมูล</span><i aria-hidden="true"></i>';
+      el.parentNode.insertBefore(bar, el);
     }
-    const attach = function () {
-      if (currentRoute !== owner || (frame && el.contains(frame))) return;
-      const box = el.querySelector('.bento-welcome, .card, .tablewrap');
-      if (box) { frame = box; stops.push(traceMenu(box)); }
-    };
-    attach();
-    if (window.MutationObserver) { observer = new MutationObserver(attach); observer.observe(el, { childList: true, subtree: true }); }
-    return function () {
-      if (currentRoute !== owner) return;
-      attach(); if (observer) observer.disconnect(); el.removeAttribute('aria-busy');
-      // Keep one brief circuit visible without delaying the screen or waiting for an animation.
-      timer = setTimeout(owner.cancel, Math.max(0, 850 - (Date.now() - started)));
-    };
+    let timer;
+    const owner = { cancel: function () {
+      clearTimeout(timer); bar.hidden = true; el.removeAttribute('aria-busy');
+      if (currentRoute === owner) currentRoute = null;
+    } };
+    currentRoute = owner; el.setAttribute('aria-busy', 'true');
+    timer = setTimeout(function () { if (currentRoute === owner && el.isConnected) bar.hidden = false; }, 180);
+    return function () { if (currentRoute === owner) owner.cancel(); };
   }
-  return { prepareAssets: prepareAssets, prepareHome: prepareHome, homeRead: homeRead, metrics: metrics, traceMenu: traceMenu, routeLoading: routeLoading, loginLoading: loginLoading };
+  return { prepareAssets: prepareAssets, prepareHome: prepareHome, homeRead: homeRead, metrics: metrics, routeLoading: routeLoading, loginLoading: loginLoading };
 })();
 
 /* ระบบบริหารวัสดุสำนักงาน · app.js — โครงหน้า เมนูตามบทบาท router เข้าสู่ระบบ และแคชรายการวัสดุ */
@@ -1857,6 +1824,7 @@ const App = (function () {
       '<div class="main"><header class="mhead"><img class="mhead-seal" src="https://checkfile2568-ops.github.io/rta-tuning/supply/assets/img/court-seal.webp" alt="ตราศาลจังหวัดลพบุรี" width="172" height="240"><div><b>' + U.brk(U.APP_NAME) + '</b><span>' + U.esc(S.cfg.org_name || 'ศาลจังหวัดลพบุรี') + '</span></div>' +
       '<button class="userbtn" data-act="usermenu" aria-label="เมนูผู้ใช้">' + ICON('user') + ICON('chev') + '</button></header>' +
       '<div class="topbar"><span>' + today + '</span><button class="userbtn" data-act="usermenu"><span class="avatar">' + U.esc(init) + '</span>' + U.nameHtml(u) + '</button></div>' +
+      '<div class="route-progress" id="route-progress" hidden role="status" aria-live="polite"><span class="sr-only">กำลังโหลดข้อมูล</span><i aria-hidden="true"></i></div>' +
       (v.cart ? '<div class="with-cart"><main class="content" id="view"></main><aside class="cart-panel" id="cartpanel" aria-label="ตะกร้า"></aside></div>'
               : '<main class="content" id="view"></main>') +
       '</div>' +
@@ -1879,7 +1847,7 @@ const App = (function () {
     const v = views[route];
     document.title = (v.title || '') + ' · ' + U.APP_NAME;
     const el = $('#view');
-    const done = Smooth.routeLoading(el, route);
+    const done = Smooth.routeLoading(el);
     Smooth.metrics(null);
     window.scrollTo(0, 0);
     try { await v.render(el, parts.slice(1)); }
@@ -2893,7 +2861,7 @@ App.view('dash', {
 App.view('home',{title:'ภาพรวม',render:el=>Admin.home(el)});
 let demoMenuDone;
 document.querySelector('#demo-load').onclick=()=>{if(demoMenuDone)demoMenuDone();Store.ls.set('last_acct',{code:'DEMO',name:demoUser.name,dept:demoUser.dept_name});Login.show();Smooth.loginLoading('กำลังตรวจสอบ PIN')};
-document.querySelector('#demo-menu').onclick=()=>{Smooth.loginLoading('');if(demoMenuDone)demoMenuDone();demoMenuDone=Smooth.traceMenu(document.querySelector('#demo-frame'))};
+document.querySelector('#demo-menu').onclick=()=>{Smooth.loginLoading('');if(demoMenuDone)demoMenuDone();demoMenuDone=Smooth.routeLoading(document.querySelector('#root'))};
 document.querySelector('#demo-stop').onclick=()=>{Smooth.loginLoading('');if(demoMenuDone)demoMenuDone()};
 document.addEventListener('click',e=>{const a=e.target.closest('a[href^="#/"]');if(!a)return;e.preventDefault();e.stopPropagation();if(/^#\/(home|dash)$/.test(a.getAttribute('href')))App.go(a.getAttribute('href'));else U.toast('ตัวอย่างนี้เปิดให้ทดลองหน้าแรกและสถิติ','warn')},true);
 App.boot();

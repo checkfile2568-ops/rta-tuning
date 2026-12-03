@@ -973,9 +973,14 @@ span.nw, small.nw, .mhead b .nw, .brand .nw, .nav a .nw { display: inline !impor
 .es-file input { position:absolute; inset:0; opacity:0; cursor:pointer; width:100%; }
 @media(max-width:600px) { .esign-modal .modal-actions { flex-wrap:wrap; } .es-tabs button { flex:1; white-space:normal; } }
 
-/* 1.19.0 · Gold light follows the activated menu/frame border; no page overlay. */
-.gold-trace > svg.gold-trace-line { position: absolute; inset: 0; z-index: 2; display: block; width: 100%; height: 100%; margin: 0; padding: 0; flex: none; overflow: visible; pointer-events: none; fill: none; filter: drop-shadow(0 0 3px #f4cf6a99); }
-.gold-trace-line rect { fill: none; stroke: #e9be54; stroke-width: 2; stroke-linecap: round; stroke-dasharray: 18 82; animation: gold-border-travel 1.6s linear infinite; }
-@keyframes gold-border-travel { from { stroke-dashoffset: 100; } to { stroke-dashoffset: 0; } }
-@media (prefers-reduced-motion: reduce) { .gold-trace-line rect { animation: none; stroke-dasharray: none; } }
-@media print { .gold-trace-line { display: none !important; } }
+/* 1.19.1 · Quiet selection and a thin, nonblocking progress line below the page header. */
+.nav a, .bnav a { transition: background-color .18s ease, color .18s ease; }
+.nav a.on { background: #ffffff12; color: #f7f9fd; }
+.nav a.on::before, .bnav a.on::before { content: ''; position: absolute; left: 2px; top: 50%; width: 2px; height: 22px; border-radius: 2px; background: var(--gold); transform: translateY(-50%); }
+.bnav a { position: relative; }
+.route-progress { position: relative; height: 2px; min-height: 2px; margin-bottom: -2px; overflow: hidden; pointer-events: none; background: transparent; }
+.route-progress[hidden] { display: none !important; }
+.route-progress > i { position: absolute; top: 0; left: 0; display: block; height: 2px; width: 32%; background: linear-gradient(90deg, transparent, #c8a45a, #f4df9e, transparent); transform: translateX(-110%); animation: quiet-route-progress 1.4s ease-in-out infinite; }
+@keyframes quiet-route-progress { to { transform: translateX(420%); } }
+@media (prefers-reduced-motion: reduce) { .nav a, .bnav a { transition: none; }.route-progress > i { animation: none; transform: none; width: 100%; opacity: .6; background: var(--gold); } }
+@media print { .route-progress { display: none !important; } }
