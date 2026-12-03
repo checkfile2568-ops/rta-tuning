@@ -1,9 +1,8 @@
-/* 1.19.0 · Original PIN loading, gold menu borders, authenticated home prefetch and counters. */
+/* 1.19.1 · Original PIN loading, subtle route progress, authenticated home prefetch and counters. */
 'use strict';
 const Smooth = (function () {
   let warm = null, stopMetrics = function () {};
   let assetWarm = false, currentRoute = null, loginTimer = null, loginPhase = 0;
-  const traces = new WeakMap();
   function prepareAssets() {
     if (assetWarm) return;
     assetWarm = true;
@@ -18,42 +17,6 @@ const Smooth = (function () {
     if (window.requestIdleCallback) window.requestIdleCallback(prepare, { timeout: 2000 });
     else setTimeout(prepare, 1200);
   }
-  function traceMenu(el) {
-    if (!el) return function () {};
-    if (traces.has(el)) traces.get(el)();
-    const style = window.getComputedStyle ? window.getComputedStyle(el) : null;
-    const oldPosition = el.style.position;
-    const positioned = !style || style.position === 'static';
-    if (positioned) el.style.position = 'relative';
-    const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-    svg.setAttribute('class', 'gold-trace-line'); svg.setAttribute('aria-hidden', 'true'); svg.setAttribute('focusable', 'false');
-    const rect = document.createElementNS('http://www.w3.org/2000/svg', 'rect');
-    rect.setAttribute('x', '2'); rect.setAttribute('y', '2'); rect.setAttribute('pathLength', '100');
-    const size = function () {
-      const box = el.getBoundingClientRect ? el.getBoundingClientRect() : {};
-      rect.setAttribute('width', Math.max(0, (el.offsetWidth || box.width || 200) - 4));
-      rect.setAttribute('height', Math.max(0, (el.offsetHeight || box.height || 80) - 4));
-      const radius = style ? parseFloat(style.borderTopLeftRadius) : 12;
-      rect.setAttribute('rx', Math.max(0, (Number.isFinite(radius) ? radius : 12) - 2));
-    };
-    svg.appendChild(rect); el.appendChild(svg); el.classList.add('gold-trace'); size();
-    const resize = window.ResizeObserver ? new window.ResizeObserver(size) : null;
-    if (resize) resize.observe(el);
-    const stop = function () {
-      if (traces.get(el) !== stop) return;
-      if (resize) resize.disconnect(); svg.remove(); el.classList.remove('gold-trace');
-      if (positioned && el.style.position === 'relative') el.style.position = oldPosition || '';
-      traces.delete(el);
-    };
-    traces.set(el, stop); return stop;
-  }
-  // Immediate feedback on the menu/button that was actually activated, including keyboard clicks.
-  document.addEventListener('click', function (event) {
-    if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
-    const link = event.target && event.target.closest ? event.target.closest('a[href^="#/"], .seg button, button[data-act="usermenu"], a[data-act="more"]') : null;
-    if (!link) return;
-    const stop = traceMenu(link); setTimeout(stop, 850);
-  }, true);
   function loginLoading(phase, ok) {
     clearTimeout(loginTimer);
     const seq = ++loginPhase;
@@ -151,32 +114,24 @@ const Smooth = (function () {
       if (media.removeEventListener) media.removeEventListener('change', reduced);
     };
   }
-  function routeLoading(el, route) {
+  function routeLoading(el) {
     if (!el) return function () {};
     if (currentRoute) currentRoute.cancel();
-    const stops = [], started = Date.now(); let frame = null, observer, timer;
-    const owner = { cancel: function () {
-      clearTimeout(timer); if (observer) observer.disconnect(); stops.splice(0).forEach(function (stop) { stop(); });
-      el.removeAttribute('aria-busy'); if (currentRoute === owner) currentRoute = null;
-    } };
-    currentRoute = owner;
-    el.setAttribute('aria-busy', 'true');
-    if (typeof route === 'string' && /^[a-z0-9-]+$/i.test(route)) {
-      document.querySelectorAll('#nav a[data-nav="' + route + '"], .bnav a[href="#/' + route + '"]').forEach(function (link) { stops.push(traceMenu(link)); });
+    let bar = document.getElementById('route-progress');
+    if (!bar) {
+      bar = document.createElement('div'); bar.id = 'route-progress'; bar.className = 'route-progress'; bar.hidden = true;
+      bar.setAttribute('role', 'status'); bar.setAttribute('aria-live', 'polite');
+      bar.innerHTML = '<span class="sr-only">กำลังโหลดข้อมูล</span><i aria-hidden="true"></i>';
+      el.parentNode.insertBefore(bar, el);
     }
-    const attach = function () {
-      if (currentRoute !== owner || (frame && el.contains(frame))) return;
-      const box = el.querySelector('.bento-welcome, .card, .tablewrap');
-      if (box) { frame = box; stops.push(traceMenu(box)); }
-    };
-    attach();
-    if (window.MutationObserver) { observer = new MutationObserver(attach); observer.observe(el, { childList: true, subtree: true }); }
-    return function () {
-      if (currentRoute !== owner) return;
-      attach(); if (observer) observer.disconnect(); el.removeAttribute('aria-busy');
-      // Keep one brief circuit visible without delaying the screen or waiting for an animation.
-      timer = setTimeout(owner.cancel, Math.max(0, 850 - (Date.now() - started)));
-    };
+    let timer;
+    const owner = { cancel: function () {
+      clearTimeout(timer); bar.hidden = true; el.removeAttribute('aria-busy');
+      if (currentRoute === owner) currentRoute = null;
+    } };
+    currentRoute = owner; el.setAttribute('aria-busy', 'true');
+    timer = setTimeout(function () { if (currentRoute === owner && el.isConnected) bar.hidden = false; }, 180);
+    return function () { if (currentRoute === owner) owner.cancel(); };
   }
-  return { prepareAssets: prepareAssets, prepareHome: prepareHome, homeRead: homeRead, metrics: metrics, traceMenu: traceMenu, routeLoading: routeLoading, loginLoading: loginLoading };
+  return { prepareAssets: prepareAssets, prepareHome: prepareHome, homeRead: homeRead, metrics: metrics, routeLoading: routeLoading, loginLoading: loginLoading };
 })();

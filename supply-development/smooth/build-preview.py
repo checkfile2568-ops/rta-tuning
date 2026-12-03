@@ -6,7 +6,7 @@ web=root/'supply'
 css='\n'.join((web/'assets/css'/name).read_text() for name in ['app.css','bento.css'])
 css=re.sub(r'url\([\'"]?\.\./fonts/', 'url(https://checkfile2568-ops.github.io/rta-tuning/supply/assets/fonts/',css)
 boot=r'''
-window.APP_CONFIG={APP_NAME:'ระบบบริหารวัสดุสำนักงาน',VERSION:'1.19.0 · ตัวอย่าง'};
+window.APP_CONFIG={APP_NAME:'ระบบบริหารวัสดุสำนักงาน',VERSION:'1.19.1 · ตัวอย่าง'};
 const demoStore=new Map();
 const Store={ls:{get:(k,d)=>demoStore.has(k)?demoStore.get(k):d,set:(k,v)=>{demoStore.set(k,v);return true},del:k=>demoStore.delete(k)},get:async()=>null,set:()=>{},clearCatalogs:()=>{},resume:{take:()=>false,mark:()=>{}}};
 const Outbox={load:()=>{},pending:()=>[],resumeAll:async()=>[]};
@@ -31,12 +31,12 @@ js+=r'''
 App.view('home',{title:'ภาพรวม',render:el=>Admin.home(el)});
 let demoMenuDone;
 document.querySelector('#demo-load').onclick=()=>{if(demoMenuDone)demoMenuDone();Store.ls.set('last_acct',{code:'DEMO',name:demoUser.name,dept:demoUser.dept_name});Login.show();Smooth.loginLoading('กำลังตรวจสอบ PIN')};
-document.querySelector('#demo-menu').onclick=()=>{Smooth.loginLoading('');if(demoMenuDone)demoMenuDone();demoMenuDone=Smooth.traceMenu(document.querySelector('#demo-frame'))};
+document.querySelector('#demo-menu').onclick=()=>{Smooth.loginLoading('');if(demoMenuDone)demoMenuDone();demoMenuDone=Smooth.routeLoading(document.querySelector('#root'))};
 document.querySelector('#demo-stop').onclick=()=>{Smooth.loginLoading('');if(demoMenuDone)demoMenuDone()};
 document.addEventListener('click',e=>{const a=e.target.closest('a[href^="#/"]');if(!a)return;e.preventDefault();e.stopPropagation();if(/^#\/(home|dash)$/.test(a.getAttribute('href')))App.go(a.getAttribute('href'));else U.toast('ตัวอย่างนี้เปิดให้ทดลองหน้าแรกและสถิติ','warn')},true);
 App.boot();
 '''
 js=js.replace('assets/img/court-seal.webp','https://checkfile2568-ops.github.io/rta-tuning/supply/assets/img/court-seal.webp')
 js=js.replace("'assets/vendor/chart.umd.js'","'https://checkfile2568-ops.github.io/rta-tuning/supply/assets/vendor/chart.umd.js'")
-html='''<!doctype html><html lang="th"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><base href="https://checkfile2568-ops.github.io/rta-tuning/supply/"><title>ตัวอย่างเส้นทองรอบกรอบ · ระบบวัสดุ 1.19.0</title><style>'''+css+'''\n.demo-note{padding:10px 16px;background:#fff3cf;color:#173b66;text-align:center;font-size:14px;position:relative;z-index:13000}.demo-note b{font-weight:700}.demo-note button{margin:5px;font-size:13px;padding:5px 10px}</style></head><body><div class="demo-note"><b>ตัวอย่าง 1.19.0 · ข้อมูลจำลองทั้งหมด</b> — พิมพ์ชื่อ “ตัวอย่าง” แล้วเลือกชื่อ · PIN 2468 · ไม่เชื่อมฐานข้อมูลจริง<br><button class="btn sm" id="demo-load">ดูหน้า PIN แบบเดิม</button><button class="btn sm" id="demo-menu">ดูเส้นทองรอบกรอบ</button><button class="btn sm" id="demo-stop">ปิดตัวอย่างโหลด</button></div><section class="card" id="demo-frame" style="max-width:450px;margin:12px auto"><b>ตัวอย่างกรอบเมนู</b><p class="small muted" style="margin:0">กดดูเส้นทองรอบกรอบ · ปุ่มนี้และกรอบตัวอย่างมีเฉพาะหน้านี้</p></section><div id="root"></div><script>'''+js.replace('</script',r'<\/script')+'</script></body></html>'
+html='''<!doctype html><html lang="th"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><base href="https://checkfile2568-ops.github.io/rta-tuning/supply/"><title>ตัวอย่างเมนูและแถบโหลด · ระบบวัสดุ 1.19.1</title><style>'''+css+'''\n.demo-note{padding:10px 16px;background:#fff3cf;color:#173b66;text-align:center;font-size:14px;position:relative;z-index:13000}.demo-note b{font-weight:700}.demo-note button{margin:5px;font-size:13px;padding:5px 10px}</style></head><body><div class="demo-note"><b>ตัวอย่าง 1.19.1 · ข้อมูลจำลองทั้งหมด</b> — พิมพ์ชื่อ “ตัวอย่าง” แล้วเลือกชื่อ · PIN 2468 · ไม่เชื่อมฐานข้อมูลจริง<br><button class="btn sm" id="demo-load">ดูหน้า PIN แบบเดิม</button><button class="btn sm" id="demo-menu">ดูแถบโหลด</button><button class="btn sm" id="demo-stop">ปิดตัวอย่างโหลด</button></div><section class="card" id="demo-frame" style="max-width:450px;margin:12px auto"><b>ตัวอย่างกรอบเมนู</b><p class="small muted" style="margin:0">กดดูแถบโหลด · ปุ่มนี้และกรอบตัวอย่างมีเฉพาะหน้านี้</p></section><div id="root"></div><script>'''+js.replace('</script',r'<\/script')+'</script></body></html>'
 out=Path(__file__).with_name('preview.html');out.write_text(html);print(f'{out.name}: {out.stat().st_size} bytes')

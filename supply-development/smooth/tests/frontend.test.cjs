@@ -40,10 +40,10 @@ test('reduced motion displays exact values immediately; leaving cancels old fram
 test('new asynchronous statistic cards are discovered without animating unrelated text',async()=>{
   const e=fixture({reduce:true}),root=e.document.querySelector('#root');e.Smooth.metrics(root);root.innerHTML='<div class="kpi"><b>12</b></div><b>99</b>';await Promise.resolve();await Promise.resolve();assert.equal(root.querySelectorAll('.metric-3d').length,1);
 });
-test('menu loading traces its frame immediately, clears busy on data readiness and never creates an overlay',()=>{
-  const e=fixture(),root=e.document.querySelector('#root');root.innerHTML='<main><section class="card">ข้อมูล</section></main>';const main=root.querySelector('main'),card=root.querySelector('.card');const done=e.Smooth.routeLoading(main);
-  assert.equal(main.getAttribute('aria-busy'),'true');assert.ok(card.querySelector('svg.gold-trace-line'));assert.equal(e.document.querySelector('#app-load'),null);assert.equal(e.document.querySelector('.load-orbit'),null);
-  done();assert.equal(main.hasAttribute('aria-busy'),false);assert.ok(card.querySelector('.gold-trace-line'));[...e.timers.values()].find(t=>t.ms<=850).fn();assert.equal(card.querySelector('.gold-trace-line'),null);
+test('route progress waits 180ms and disappears as soon as data is ready without an overlay',()=>{
+  const e=fixture(),root=e.document.querySelector('#root');root.innerHTML='<main><section class="card">ข้อมูล</section></main>';const main=root.querySelector('main'),done=e.Smooth.routeLoading(main),bar=e.document.querySelector('#route-progress');
+  assert.equal(main.getAttribute('aria-busy'),'true');assert.equal(bar.hidden,true);assert.equal(bar.nextElementSibling,main);assert.equal(e.document.querySelector('#app-load'),null);assert.equal(e.document.querySelector('.gold-trace-line'),null);
+  [...e.timers.values()].find(t=>t.ms===180).fn();assert.equal(bar.hidden,false);done();assert.equal(main.hasAttribute('aria-busy'),false);assert.equal(bar.hidden,true);assert.equal(e.timers.size,0);
 });
 async function pin(e,value){const input=e.document.querySelector('#pinin');input.value=value;input.dispatchEvent(new e.window.Event('input'));for(let i=0;i<10;i++)await Promise.resolve()}
 test('wrong PIN does not prefetch private data and keeps the login retry available',async()=>{
@@ -56,9 +56,9 @@ test('public home assets are prefetched once without reading private data, and r
   const e=fixture();e.Smooth.prepareAssets();e.Smooth.prepareAssets();assert.equal(e.calls.length,0);assert.equal(e.timers.size,1);[...e.timers.values()][0].fn();assert.equal(e.document.querySelectorAll('link[data-home-prefetch]').length,1);assert.equal(e.document.querySelector('link').getAttribute('href'),'assets/vendor/chart.umd.js');
   const reduced=fixture();reduced.ctx.navigator.connection={saveData:true};reduced.Smooth.prepareAssets();assert.equal(reduced.timers.size,0);assert.equal(reduced.calls.length,0);
 });
-test('late route completion cannot remove the gold frame of a newer navigation',()=>{
-  const e=fixture(),root=e.document.querySelector('#root');root.innerHTML='<main><section class="card">ข้อมูล</section></main>';const main=root.querySelector('main'),card=root.querySelector('.card');
-  const first=e.Smooth.routeLoading(main),second=e.Smooth.routeLoading(main);first();assert.equal(main.getAttribute('aria-busy'),'true');assert.equal(card.querySelectorAll('.gold-trace-line').length,1);second();assert.equal(main.hasAttribute('aria-busy'),false);
+test('late completion from an older route cannot hide progress for the current route',()=>{
+  const e=fixture(),root=e.document.querySelector('#root');root.innerHTML='<main>ข้อมูล</main>';const main=root.querySelector('main');
+  const first=e.Smooth.routeLoading(main),second=e.Smooth.routeLoading(main),bar=e.document.querySelector('#route-progress');[...e.timers.values()].find(t=>t.ms===180).fn();first();assert.equal(main.getAttribute('aria-busy'),'true');assert.equal(bar.hidden,false);second();assert.equal(main.hasAttribute('aria-busy'),false);assert.equal(bar.hidden,true);
 });
 test('PIN keeps its original in-form loading; home data is awaited before animating metrics',async()=>{
   const e=fixture(),app=e.app();e.Store.ls.set('last_acct',{code:'SAMPLE',name:'ผู้ใช้ทดสอบ'});app.Login.show();e.Smooth.loginLoading('กำลังเตรียมหน้าแรก');const pinPanel=e.document.querySelector('#login-wait');assert.equal(pinPanel.hidden,false);assert.ok(pinPanel.closest('#pin-stage'));assert.ok(pinPanel.querySelector('.wait-dots'));assert.ok(pinPanel.querySelector('.wait-shimmer'));
@@ -69,12 +69,8 @@ test('PIN keeps its original in-form loading; home data is awaited before animat
 test('slow PIN hint is confined to its current phase and clears when returning to the keypad',()=>{
   const e=fixture(),app=e.app();e.Store.ls.set('last_acct',{code:'SAMPLE',name:'ผู้ใช้ทดสอบ'});app.Login.show();e.Smooth.loginLoading('กำลังตรวจสอบ PIN');const stale=[...e.timers.values()].find(t=>t.ms===8000).fn;stale();assert.match(e.document.querySelector('#login-wait-hint').textContent,/เซิร์ฟเวอร์/);e.Smooth.loginLoading('');assert.equal(e.document.querySelector('#login-wait').hidden,true);e.Smooth.loginLoading('กำลังเตรียมหน้าแรก');stale();assert.equal(e.document.querySelector('#login-wait-hint').textContent,'กรุณารอสักครู่');e.Smooth.loginLoading('PIN ถูกต้อง',true);assert.ok(e.document.querySelector('.pin-ok-mark'));e.Smooth.loginLoading('');assert.equal(e.document.querySelector('#login-wait').hidden,true);
 });
-test('menu border preserves children and positioning; stale cleanup never removes a newer trace',()=>{
-  const e=fixture(),root=e.document.querySelector('#root');root.innerHTML='<a href="#/dash" style="position:relative"><input value="29">สถิติ</a>';const link=root.querySelector('a'),first=e.Smooth.traceMenu(link),second=e.Smooth.traceMenu(link);first();assert.equal(link.querySelectorAll('.gold-trace-line').length,1);assert.equal(link.querySelector('input').value,'29');assert.equal(link.querySelector('svg').getAttribute('aria-hidden'),'true');second();assert.equal(link.querySelector('.gold-trace-line'),null);assert.equal(link.style.position,'relative');
-});
-test('click feedback covers menu links and tab buttons but ignores external links and modified clicks',()=>{
-  const e=fixture(),root=e.document.querySelector('#root');root.innerHTML='<a href="#/dash">สถิติ</a><a href="https://example.com">อื่น</a><div class="seg"><button>สรุป</button></div>';
-  const links=root.querySelectorAll('a');let event=new e.window.Event('click',{bubbles:true});event.ctrlKey=true;links[0].dispatchEvent(event);assert.equal(root.querySelector('.gold-trace-line'),null);links[1].dispatchEvent(new e.window.Event('click',{bubbles:true}));assert.equal(root.querySelector('.gold-trace-line'),null);links[0].dispatchEvent(new e.window.Event('click',{bubbles:true}));root.querySelector('button').dispatchEvent(new e.window.Event('click',{bubbles:true}));assert.equal(root.querySelectorAll('.gold-trace-line').length,2);
+test('fast routes never flash progress and do not alter child controls or positioning',()=>{
+  const e=fixture(),root=e.document.querySelector('#root');root.innerHTML='<main style="position:relative"><input value="29"><a href="#/dash">สถิติ</a></main>';const main=root.querySelector('main'),input=root.querySelector('input');const done=e.Smooth.routeLoading(main),bar=e.document.querySelector('#route-progress');done();assert.equal(bar.hidden,true);assert.equal(e.timers.size,0);assert.equal(input.value,'29');assert.equal(main.style.position,'relative');assert.equal(main.querySelectorAll('svg').length,0);assert.equal(main.children.length,2);
 });
 test('required PIN changes do not start private bootstrap requests',async()=>{
   const e=fixture(),app=e.app();e.Store.ls.set('last_acct',{code:'SAMPLE',name:'ผู้ใช้ทดสอบ'});e.API.call=async(a)=>{e.calls.push([a]);return{token:'temporary',user:{name:'ผู้ใช้ทดสอบ'},mustChangePin:true,pinChangeAllowed:false}};app.Login.show();await pin(e,'2468');assert.deepEqual(e.calls.map(x=>x[0]),['login']);

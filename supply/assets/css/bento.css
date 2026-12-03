@@ -297,3 +297,10 @@
 .ye-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 @container (min-width: 720px) { .ye-kpis { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
 .ye-kpis .kpi b { white-space: nowrap; font-size: clamp(1.25rem, 5.4cqi, 2rem); }
+
+/* 1.19.1 · Softer depth and a restrained press response on actionable cards. */
+.bento-grid .card, .bento-metrics .kpi { box-shadow: 0 4px 16px #0e2a4d0a; }
+.bento-menu a.card, .bento-metrics a.kpi { transition: transform .16s ease, box-shadow .16s ease, border-color .16s ease; }
+@media (hover: hover) { .bento-menu a.card:hover { transform: translateY(-2px); box-shadow: 0 8px 20px #0e2a4d0e; } }
+.bento-menu a.card:active, .bento-metrics a.kpi:active { transform: translateY(1px) scale(.995); box-shadow: 0 2px 7px #0e2a4d10; }
+@media (prefers-reduced-motion: reduce) { .bento-menu a.card, .bento-metrics a.kpi { transition: none; }.bento-menu a.card:hover, .bento-menu a.card:active, .bento-metrics a.kpi:active { transform: none; } }
