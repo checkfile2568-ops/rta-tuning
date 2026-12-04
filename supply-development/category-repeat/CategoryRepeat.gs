@@ -17,3 +17,9 @@ function pendingRuleRequest_(r) {
   const items=itemsOf_(r.req_id);
   return !items.length || pendingRuleItems_(items);
 }
+/** Owner editor diagnostic: reads category policy only; does not create requests. */
+function inspectRepeatRequestPolicy() {
+  TRAINING_SCOPE_=null;resetDb_();
+  const cats=T_('CATEGORIES').rows;
+  Logger.log(JSON.stringify({version:API_VERSION,repeat:cats.filter(repeatCategory_).map(function(c){return c.name;}),rounds:rwCats_(),mode:cfg_('rw_mode','ALWAYS'),days:cfgNum_('rw_days',5),request_rule:cfg_('request_rule','ONE_PENDING')}));
+}
