@@ -191,7 +191,8 @@ const App = (function () {
   async function readView(el, action, data, draw, options) {
     const opt = options || {}, context = API.readContext ? API.readContext() : API.token();
     const revision = API.readRevision ? API.readRevision() : 0;
-    const active = function () { return el.isConnected && (!opt.active || opt.active()) && context === (API.readContext ? API.readContext() : API.token()) && revision === (API.readRevision ? API.readRevision() : 0); };
+    const current = function () { return el.isConnected && (!opt.active || opt.active()) && context === (API.readContext ? API.readContext() : API.token()); };
+    const active = function () { return current() && revision === (API.readRevision ? API.readRevision() : 0); };
     const cached = API.peek && API.peek(action, data);
     let note;
     if (cached && active()) {
@@ -202,14 +203,18 @@ const App = (function () {
     }
     try {
       const result = await (API.read ? API.read(action, data) : API.call(action, data));
-      if (!active()) { if (note) note.remove(); return; }
+      if (!active()) {
+        if (note) note.remove();
+        if (current()) return readView(el, action, data, draw, opt);
+        return;
+      }
       if (note) note.remove();
       draw(result, true);
       return result;
     } catch (e) {
       if (!el.isConnected || (opt.active && !opt.active()) || context !== (API.readContext ? API.readContext() : API.token())) return;
       if (/^(SESSION_|FORBIDDEN|PIN_CHANGE)/.test(e.code || '')) { if (note) note.remove(); throw e; }
-      if (!active()) { if (note) note.remove(); return; }
+      if (!active()) { if (note) note.remove(); return readView(el, action, data, draw, opt); }
       if (cached && !/^(SESSION_|FORBIDDEN|PIN_CHANGE)/.test(e.code || '')) {
         note.textContent = 'ตรวจข้อมูลใหม่ไม่สำเร็จ · ข้อมูลที่แสดงอาจยังไม่เป็นปัจจุบัน';
         if (opt.failed) opt.failed(e);
@@ -233,8 +238,9 @@ const App = (function () {
           const focused = document.activeElement;
           const focusedItem = focused && before.contains(focused) && focused.dataset.item;
           before.querySelectorAll('input[data-item]').forEach(function (input) {
+            if (input.dataset.edited !== '1') return;
             const replacement = Array.from(next.querySelectorAll('input[data-item]')).find(function (x) { return x.dataset.item === input.dataset.item; });
-            if (replacement) replacement.value = input.value;
+            if (replacement) { replacement.value = input.value; replacement.dataset.edited = '1'; }
           });
           if (before.outerHTML === next.outerHTML) node = before;
           if (focusedItem) next.dataset.restoreFocus = focusedItem;

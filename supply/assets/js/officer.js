@@ -223,14 +223,19 @@ App.view('queue', {
       try {
         const read = API.read || API.call;
         const got = await Promise.all([read('queue'), read('issuedList').catch(function () { return []; })]);
-        if (!active() || seq !== loadSeq || context !== (API.readContext ? API.readContext() : API.token()) || revision !== (API.readRevision ? API.readRevision() : 0)) return;
+        if (!active() || seq !== loadSeq || context !== (API.readContext ? API.readContext() : API.token())) return;
+        if (revision !== (API.readRevision ? API.readRevision() : 0)) return load(false);
         rows = got[0]; issued = got[1] || [];
         if (focus && !rows.some(function (r) { return r.req_id === focus; })) {
           try { focusInfo = await API.call('getRequest', { req_id: focus }); } catch (e) { focusInfo = null; }
         }
+        if (!active() || seq !== loadSeq || context !== (API.readContext ? API.readContext() : API.token())) return;
+        if (revision !== (API.readRevision ? API.readRevision() : 0)) return load(false);
         fresh = true; $('#queue-read-state').textContent = ''; draw(true);
       } catch (e) {
         if (active() && seq === loadSeq) {
+          if (context !== (API.readContext ? API.readContext() : API.token())) return;
+          if (revision !== (API.readRevision ? API.readRevision() : 0)) return load(false);
           fresh = false; $('#queue-read-state').textContent = 'ตรวจข้อมูลล่าสุดไม่สำเร็จ กรุณากดรีเฟรชก่อนทำรายการ';
           if (rows.length || issued.length) {
             listBox.querySelectorAll('button[data-a]').forEach(function (b) { b.disabled = true; });
@@ -260,6 +265,7 @@ App.view('queue', {
     };
     $('#tab').onclick = function (e) { const b = e.target.closest('[data-t]'); if (b) { F.tab = b.dataset.t; draw(); } };
     $('#rf').onclick = function () { load(false); };
+    listBox.oninput = function (e) { if (e.target.matches('input[data-item]')) e.target.dataset.edited = '1'; };
     let queueBusy = false;
     $('#list').onclick = async function (e) {
       const b = e.target.closest('[data-a]'); if (!b) return;
