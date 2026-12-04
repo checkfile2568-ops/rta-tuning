@@ -107,12 +107,36 @@ const App = (function () {
   }
 
   /* ---------------------------------------------------------- โครงหน้า */
+  let shellKey = '';
   function shell(route) {
     const u = S.user;
     const v = views[route] || views.home;
     const init = (u.name || '?').trim().charAt(0);
     const today = U.thDate(new Date()) + '<span class="sepv"></span>ปีงบประมาณ ' + U.fy();
     const cartCls = v.cart ? ' show-cartbar' : '';
+    const key = JSON.stringify([u.code, u.role, u.name, u.dept_name, S.cfg.org_name, S.cfg.approval_enabled, API.token(), API.scope(), API.epoch(), S.me && S.me.realTrial]);
+    const existing = ROOT().querySelector('.shell');
+    if (existing && key === shellKey && existing.querySelector('#view')) {
+      existing.classList.toggle('show-cartbar', !!v.cart);
+      const old = existing.querySelector('#view');
+      const stage = old.closest('.with-cart') || old;
+      stage.insertAdjacentHTML('beforebegin', v.cart
+        ? '<div class="with-cart"><main class="content" id="view"></main><aside class="cart-panel" id="cartpanel" aria-label="ตะกร้า"></aside></div>'
+        : '<main class="content" id="view"></main>');
+      stage.remove();
+      existing.querySelectorAll('.nav a[data-nav],.bnav a').forEach(function (a) {
+        const on = a.getAttribute('href') === '#/' + route;
+        a.classList.toggle('on', on);
+        if (on) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
+      });
+      const cartbar = existing.querySelector('.cartbar');
+      if (!v.cart && cartbar) cartbar.remove();
+      if (v.cart && !cartbar) existing.insertAdjacentHTML('beforeend', '<div class="cartbar"><button class="btn primary" data-act="gocart">' + ICON('cart') + '<span id="cartbar-t">ตรวจตะกร้า</span></button></div>');
+      syncBadges();
+      const date = existing.querySelector('.topbar > span'); if (date) date.innerHTML = today;
+      return;
+    }
+    shellKey = key;
     ROOT().innerHTML =
       (API.scope() ? Training.banner() : RealTrial.banner(S.me && S.me.realTrial)) +
       '<div class="shell' + cartCls + '">' +
@@ -161,6 +185,72 @@ const App = (function () {
     if (API.scope() && /^TRAINING_/.test(e && e.code || '')) return '<div class="notice warn"><div><b>พื้นที่ฝึกไม่พร้อมใช้งาน</b>' + U.esc(e.message) + '</div></div><a class="btn" href="#/training">เปิดเมนูทดลองใช้งาน</a> <button class="btn" data-act="training-leave">กลับคลังจริง</button>';
     return '<div class="notice err"><div><b>ทำรายการไม่สำเร็จ</b>' + U.esc(e && e.message || e) + '</div></div>' +
       '<button class="btn" onclick="App.render()">' + ICON('refresh') + 'ลองใหม่</button>';
+  }
+
+  /** Reuse display data in this session, then verify it; never reports a write as saved. */
+  async function readView(el, action, data, draw, options) {
+    const opt = options || {}, context = API.readContext ? API.readContext() : API.token();
+    const revision = API.readRevision ? API.readRevision() : 0;
+    const active = function () { return el.isConnected && (!opt.active || opt.active()) && context === (API.readContext ? API.readContext() : API.token()) && revision === (API.readRevision ? API.readRevision() : 0); };
+    const cached = API.peek && API.peek(action, data);
+    let note;
+    if (cached && active()) {
+      el.querySelectorAll('.read-status').forEach(function (n) { n.remove(); });
+      draw(cached.data, false);
+      note = document.createElement('p'); note.className = 'small muted read-status'; note.setAttribute('role', 'status');
+      note.textContent = 'แสดงข้อมูลล่าสุดที่มี · กำลังตรวจข้อมูลใหม่'; el.prepend(note);
+    }
+    try {
+      const result = await (API.read ? API.read(action, data) : API.call(action, data));
+      if (!active()) { if (note) note.remove(); return; }
+      if (note) note.remove();
+      draw(result, true);
+      return result;
+    } catch (e) {
+      if (!el.isConnected || (opt.active && !opt.active()) || context !== (API.readContext ? API.readContext() : API.token())) return;
+      if (/^(SESSION_|FORBIDDEN|PIN_CHANGE)/.test(e.code || '')) { if (note) note.remove(); throw e; }
+      if (!active()) { if (note) note.remove(); return; }
+      if (cached && !/^(SESSION_|FORBIDDEN|PIN_CHANGE)/.test(e.code || '')) {
+        note.textContent = 'ตรวจข้อมูลใหม่ไม่สำเร็จ · ข้อมูลที่แสดงอาจยังไม่เป็นปัจจุบัน';
+        if (opt.failed) opt.failed(e);
+        return;
+      }
+      throw e;
+    }
+  }
+
+  /** Patch changed cards, keeping drafts and focus in untouched request rows. */
+  function patchList(box, html, preserve) {
+    const incoming = document.createElement('div'); incoming.innerHTML = html;
+    const old = new Map(Array.from(box.children).map(function (n) { return [n.dataset.id, n]; }));
+    let cursor = box.firstElementChild;
+    Array.from(incoming.children).forEach(function (next) {
+      const before = next.dataset.id && old.get(next.dataset.id);
+      let node = next;
+      if (before && preserve) {
+        if (before.outerHTML === next.outerHTML) node = before;
+        else {
+          const focused = document.activeElement;
+          const focusedItem = focused && before.contains(focused) && focused.dataset.item;
+          before.querySelectorAll('input[data-item]').forEach(function (input) {
+            const replacement = Array.from(next.querySelectorAll('input[data-item]')).find(function (x) { return x.dataset.item === input.dataset.item; });
+            if (replacement) replacement.value = input.value;
+          });
+          if (before.outerHTML === next.outerHTML) node = before;
+          if (focusedItem) next.dataset.restoreFocus = focusedItem;
+        }
+      }
+      if (before && before === cursor && node !== before) {
+        box.replaceChild(node, before); cursor = node.nextElementSibling;
+      } else if (node !== cursor) box.insertBefore(node, cursor);
+      else cursor = cursor.nextElementSibling;
+      if (node.dataset.restoreFocus) {
+        const id = node.dataset.restoreFocus; delete node.dataset.restoreFocus;
+        const input = Array.from(node.querySelectorAll('input[data-item]')).find(function (x) { return x.dataset.item === id; });
+        if (input) input.focus();
+      }
+    });
+    while (cursor) { const next = cursor.nextElementSibling; cursor.remove(); cursor = next; }
   }
 
   /* ---------------------------------------------------------- เมนูผู้ใช้ */
@@ -312,7 +402,11 @@ const App = (function () {
       S.me = me; S.user = me.user; S.cfg = me.cfg; S.depts = me.departments;
       syncBadges();
       const nav = $('#nav');
-      if (nav) nav.innerHTML = navHtml(navFor(S.user), S.route);
+      if (nav) {
+        const wanted = navFor(S.user).filter(function (x) { return x[0] !== '-'; }).map(function (x) { return x[0]; }).join('|');
+        const shown = Array.from(nav.querySelectorAll('a[data-nav]')).map(function (a) { return a.dataset.nav; }).join('|');
+        if (wanted !== shown) nav.innerHTML = navHtml(navFor(S.user), S.route);
+      }
       bottomFor(S.user).forEach(function (x) {
         const a = document.querySelector('.bnav a[href="#/' + x[0] + '"]');
         if (!a) return;
@@ -360,7 +454,7 @@ const App = (function () {
 
   return {
     S: S, ROLE_TH: ROLE_TH, view: function (k, v) { views[k] = v; }, render: render, boot: boot, afterLogin: afterLogin,
-    refreshMe: refreshMe, loadCatalog: loadCatalog, logout: logout, reload: reload, refreshCatalog: refreshCatalog, saveCart: saveCart, errorBox: errorBox,
+    refreshMe: refreshMe, loadCatalog: loadCatalog, logout: logout, reload: reload, refreshCatalog: refreshCatalog, saveCart: saveCart, errorBox: errorBox, readView: readView, patchList: patchList,
     go: function (h) { if (location.hash === h) render(); else location.hash = h; }
   };
 })();

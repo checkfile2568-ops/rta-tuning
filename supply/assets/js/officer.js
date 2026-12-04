@@ -136,7 +136,7 @@ App.view('queue', {
     const focus = p0 === 'issued' ? '' : p0;
     el.innerHTML = '<div class="page-h row"><div><h1>คิวจ่ายวัสดุ</h1><p>เรียงจากยื่นก่อน · เตรียมของแล้วแตะ "เตรียมพร้อมรับ" · ส่งของจริงแล้วแตะ "ยืนยันส่งมอบ" · สแกน QR บนใบเบิกเพื่อเปิดใบนั้นทันที</p></div><span class="spacer"></span>' +
       '<button class="btn" id="pp">' + ICON('print') + 'พิมพ์ใบเตรียมของ</button><button class="btn" id="rf">' + ICON('refresh') + 'รีเฟรช</button></div>' +
-      '<div id="queue-recovery"></div><div id="focusbar"></div><div class="seg" id="tab"></div><div id="list" style="margin-top:16px"><div class="skel"></div><div class="skel"></div></div>';
+      '<div id="queue-recovery"></div><p id="queue-read-state" class="small muted" role="status"></p><div id="focusbar"></div><div class="seg" id="tab"></div><div id="list" style="margin-top:16px"><div class="skel"></div><div class="skel"></div></div>';
     const listBox = $('#list');
     const active = function () { return el.isConnected && el.contains(listBox); };
     const pendingActions = function () { return ['prepareRequest', 'issueRequest', 'issueEdit'].filter(function (a) { return API.pendingWrite && API.pendingWrite(a); }); };
@@ -153,7 +153,7 @@ App.view('queue', {
       catch (er) { b.disabled = false; U.toast(er.message, 'err'); }
     };
     let focusInfo = null;
-    let rows = [], issued = [];
+    let rows = [], issued = [], fresh = false, loadSeq = 0;
     const officer = Officer.isOfficer();
     const lim = function (i) { return i.qty_approved !== null && i.qty_approved !== undefined ? i.qty_approved : i.qty_req; };
     const net = function (i) { return (i.qty_issued || 0) - (i.qty_returned || 0); };
@@ -168,7 +168,7 @@ App.view('queue', {
         '<a class="btn" href="#/print/' + U.esc(r.req_id) + '">' + ICON('print') + 'พิมพ์</a>' +
         (r.editable ? '<span class="small muted">แก้ได้จนกว่าจะยืนยันรายงานเดือน' + U.esc(r.month_label || '') + '</span>' : '') + '</div></div>';
     };
-    const draw = function () {
+    const draw = function (preserve) {
       if (!active()) return;
       const n = function (st) { return rows.filter(function (r) { return r.status === st; }).length; };
       const tabs = [['PENDING_PREP', 'รอจัดเตรียม'], ['READY', 'พร้อมรับ']];
@@ -192,7 +192,7 @@ App.view('queue', {
         }
       } else { $('#tab').style.display = ''; $('#focusbar').innerHTML = ''; }
       const alert = S.cfg.lead_alert_days || 3;
-      $('#list').innerHTML = list.length ? list.map(function (r) {
+      const listHtml = list.length ? list.map(function (r) {
         if (r.status === 'ISSUED') return issuedCard(r);
         const prep = r.status === 'PENDING_PREP';
         return '<div class="card req-card" data-id="' + U.esc(r.req_id) + '"><div class="top"><div><h3>' + U.esc(r.req_no) + RW.urgentBadge(r) + '</h3><span class="muted small">' + U.esc(r.requester_name) +
@@ -209,18 +209,35 @@ App.view('queue', {
             : '<button class="btn primary" data-a="issue">' + ICON('truck') + 'ยืนยันส่งมอบ</button>') +
             '<a class="btn" href="#/print/' + U.esc(r.req_id) + '">' + ICON('print') + 'พิมพ์</a><button class="btn ghost" data-a="cancel">ยกเลิก</button></div>' : '') + '</div>';
       }).join('') : (focus ? '' : '<div class="empty">' + ICON('truck') + '<p>' + (F.tab === 'ISSUED' ? 'ไม่มีใบที่ส่งมอบแล้วและยังแก้ไขได้ (เดือนที่ยืนยันรายงานแล้วแก้ไม่ได้)' : 'ไม่มีคำขอในคิวนี้') + '</p></div>');
+      App.patchList(listBox, listHtml, preserve);
+      if (!fresh) listBox.querySelectorAll('button[data-a]').forEach(function (b) { b.disabled = true; });
     };
-    const load = async function () {
+    const load = async function (useCache) {
       if (!active()) return;
+      const seq = ++loadSeq, context = API.readContext ? API.readContext() : API.token();
+      const revision = API.readRevision ? API.readRevision() : 0;
+      fresh = false;
+      const q = useCache && API.peek && API.peek('queue'), i = useCache && API.peek && API.peek('issuedList');
+      if (q && i) { rows = q.data; issued = i.data; draw(); }
+      $('#queue-read-state').textContent = q && i ? 'แสดงข้อมูลล่าสุดที่มี · กำลังตรวจข้อมูลใหม่ก่อนทำรายการ' : 'กำลังตรวจข้อมูลล่าสุด';
       try {
-        const got = await Promise.all([API.call('queue'), API.call('issuedList').catch(function () { return []; })]);
-        if (!active()) return;
+        const read = API.read || API.call;
+        const got = await Promise.all([read('queue'), read('issuedList').catch(function () { return []; })]);
+        if (!active() || seq !== loadSeq || context !== (API.readContext ? API.readContext() : API.token()) || revision !== (API.readRevision ? API.readRevision() : 0)) return;
         rows = got[0]; issued = got[1] || [];
         if (focus && !rows.some(function (r) { return r.req_id === focus; })) {
           try { focusInfo = await API.call('getRequest', { req_id: focus }); } catch (e) { focusInfo = null; }
         }
-        draw();
-      } catch (e) { if (active()) listBox.innerHTML = App.errorBox(e); }
+        fresh = true; $('#queue-read-state').textContent = ''; draw(true);
+      } catch (e) {
+        if (active() && seq === loadSeq) {
+          fresh = false; $('#queue-read-state').textContent = 'ตรวจข้อมูลล่าสุดไม่สำเร็จ กรุณากดรีเฟรชก่อนทำรายการ';
+          if (rows.length || issued.length) {
+            listBox.querySelectorAll('button[data-a]').forEach(function (b) { b.disabled = true; });
+            $('#focusbar').innerHTML = App.errorBox(e);
+          } else listBox.innerHTML = App.errorBox(e);
+        }
+      }
     };
     // พิมพ์ใบเตรียมของ: เลือกใบในแท็บปัจจุบัน แล้วพิมพ์แบบรวม (ใบจัดเตรียม) หรือแยก (ใบเบิกทีละใบ)
     $('#pp').onclick = async function () {
@@ -242,10 +259,11 @@ App.view('queue', {
       location.hash = '#/print/batch';
     };
     $('#tab').onclick = function (e) { const b = e.target.closest('[data-t]'); if (b) { F.tab = b.dataset.t; draw(); } };
-    $('#rf').onclick = load;
+    $('#rf').onclick = function () { load(false); };
     let queueBusy = false;
     $('#list').onclick = async function (e) {
       const b = e.target.closest('[data-a]'); if (!b) return;
+      if (!fresh) { U.toast('กำลังตรวจข้อมูลล่าสุด กรุณารอสักครู่หรือกดรีเฟรช', 'info'); return; }
       if (queueBusy || pendingActions().length) { recovery(); return; }
       const card = b.closest('.card');
       const r = rows.concat(issued, focusInfo ? [focusInfo] : []).find(function (x) { return x.req_id === card.dataset.id; });
@@ -307,12 +325,15 @@ App.view('queue', {
           await API.write('cancelRequest', { req_id: r.req_id, reason: v.reason });
           U.toast('ยกเลิกแล้ว', 'ok');
         }
+        if (active() && card.isConnected) {
+          card.innerHTML = '<div class="notice ok" role="status"><div><b>' + U.esc(r.req_no) + ' บันทึกสำเร็จแล้ว</b>กำลังอัปเดตข้อมูลรายการนี้</div></div>';
+        }
         App.refreshMe(); App.refreshCatalog().catch(function () {});
-        await load();
+        load(false);
       } catch (er) { b.classList.remove('busy'); U.toast(er.message, 'err', 5000); }
       finally { queueBusy = false; b.disabled = false; recovery(); }
     };
-    await load();
+    await load(true);
     if (!active()) return;
     const timer = setInterval(function () { if (!active()) clearInterval(timer); else if (!document.querySelector('.modal-wrap')) load(); }, 60000);
   }
@@ -457,11 +478,14 @@ App.view('receive', {
   title: 'รับเข้า', roles: ['OFFICER', 'SUPPLY_HEAD'],
   render: async function (el) {
     const S = App.S;
+    const $ = function (q) { return el.querySelector(q); };
+    const $$ = function (q, root) { return U.$$(q, root || el); };
     await Officer.needCatalog();
     if (!S.cfg.cost_method) { el.innerHTML = '<h1>รับเข้า</h1><div class="notice warn"><div><b>ยังไม่ได้เลือกวิธีคิดมูลค่าวัสดุ</b>ผู้ดูแลระบบต้องตั้งค่าก่อน</div></div>'; return; }
     const F = S.forms.receive = S.forms.receive || { sup: '', date: U.ymd(), inv: '', note: '', lines: [] };
     let masters = { suppliers: [] };
     try { masters = await API.call('masters'); } catch (e) { /**/ }
+    if (!el.isConnected) return;
     const sups = (masters.suppliers || []).filter(function (s) { return s.active; });
     const recovery = pendingStockWrite('receive');
     if (recovery) {
@@ -490,11 +514,11 @@ App.view('receive', {
       return f !== 1 && Number(l.qty) ? '= ' + U.n(Number(l.qty) * f) + ' ' + U.esc(m.unit_name) : '';
     };
     const total = function () {
-      U.$('#tot').textContent = U.money(F.lines.reduce(function (a, l) { return a + (Number(l.qty) || 0) * (Number(l.price) || 0); }, 0));
+      $('#tot').textContent = U.money(F.lines.reduce(function (a, l) { return a + (Number(l.qty) || 0) * (Number(l.price) || 0); }, 0));
     };
     const draw = function () {
       let tot = 0;
-      U.$('#lines').innerHTML = F.lines.map(function (l, i) {
+      $('#lines').innerHTML = F.lines.map(function (l, i) {
         const m = S.idx[l.mat_id];
         const f = Officer.factorOf(m, l.unit_id);
         const t = (Number(l.qty) || 0) * (Number(l.price) || 0);
@@ -505,15 +529,15 @@ App.view('receive', {
           '<td class="num"><input class="input num" type="number" min="0" step="0.01" data-k="price" value="' + U.esc(l.price) + '"></td><td class="num lt">' + U.money(t) + '</td>' +
           '<td><button class="iconbtn" data-rm aria-label="นำออก">' + ICON('x') + '</button></td></tr>';
       }).join('') || '<tr><td colspan="6" class="muted">ยังไม่มีรายการ — พิมพ์ชื่อวัสดุในช่องด้านบน</td></tr>';
-      U.$('#tot').textContent = U.money(tot);
-      U.$('#dth').textContent = F.date ? U.thDate(F.date + 'T00:00:00') + ' · ลงบัญชีตามวันที่นี้' +
+      $('#tot').textContent = U.money(tot);
+      $('#dth').textContent = F.date ? U.thDate(F.date + 'T00:00:00') + ' · ลงบัญชีตามวันที่นี้' +
         (F.date.slice(0, 7) < U.ymd().slice(0, 7) ? ' (เดือนก่อน — สร้างร่างรายงานเดือนนั้นใหม่)' : '') + ' · เลือกได้ตั้งแต่ ' + U.thDate(minDate + 'T00:00:00') : '';
     };
     draw();
     RcvImport.mount(F, draw);
-    const bind = function (id, k) { U.$(id).oninput = function () { F[k] = this.value; if (k === 'date') draw(); }; };
+    const bind = function (id, k) { $(id).oninput = function () { F[k] = this.value; if (k === 'date') draw(); }; };
     bind('#sup', 'sup'); bind('#dt', 'date'); bind('#inv', 'inv'); bind('#note', 'note');
-    U.$('#pick').onchange = function () {
+    $('#pick').onchange = function () {
       const code = this.value.split(' · ')[0];
       const m = S.catalog.materials.find(function (x) { return x.code === code; });
       if (!m) return;
@@ -521,9 +545,9 @@ App.view('receive', {
       F.lines.push({ mat_id: m.mat_id, unit_id: unit, qty: '', price: m.last_cost ? Math.round(m.last_cost * Officer.factorOf(m, unit) * 100) / 100 : '' });
       this.value = '';
       draw();
-      const ins = U.$$('#lines input[data-k=qty]'); if (ins.length) ins[ins.length - 1].focus();
+      const ins = $$('#lines input[data-k=qty]'); if (ins.length) ins[ins.length - 1].focus();
     };
-    U.$('#lines').addEventListener('input', function (e) {
+    $('#lines').addEventListener('input', function (e) {
       const k = e.target.dataset.k; if (!k || k === 'unit_id') return;
       const tr = e.target.closest('tr');
       const l = F.lines[Number(tr.dataset.i)];
@@ -532,7 +556,7 @@ App.view('receive', {
       tr.querySelector('.lt').textContent = U.money((Number(l.qty) || 0) * (Number(l.price) || 0));
       total();
     });
-    U.$('#lines').addEventListener('change', function (e) {
+    $('#lines').addEventListener('change', function (e) {
       if (e.target.dataset.k !== 'unit_id') return;
       const l = F.lines[Number(e.target.closest('tr').dataset.i)];
       const m = S.idx[l.mat_id];
@@ -540,10 +564,10 @@ App.view('receive', {
       if (m.last_cost) l.price = Math.round(m.last_cost * Officer.factorOf(m, l.unit_id) * 100) / 100;
       draw();
     });
-    U.$('#lines').addEventListener('click', function (e) { if (e.target.closest('[data-rm]')) { F.lines.splice(Number(e.target.closest('tr').dataset.i), 1); draw(); } });
-    U.$('#clr').onclick = function () { S.forms.receive = null; App.render(); };
+    $('#lines').addEventListener('click', function (e) { if (e.target.closest('[data-rm]')) { F.lines.splice(Number(e.target.closest('tr').dataset.i), 1); draw(); } });
+    $('#clr').onclick = function () { S.forms.receive = null; App.render(); };
     let saving = false, completed = false;
-    U.$('#save').onclick = async function () {
+    $('#save').onclick = async function () {
       if (saving || completed) return;
       if (!F.lines.length) { U.toast('ยังไม่มีรายการ', 'warn'); return; }
       const bad = F.lines.find(function (l) { return !(Number(l.qty) > 0) || l.price === '' || !(Number(l.price) >= 0); });
@@ -551,7 +575,7 @@ App.view('receive', {
       const sum = F.lines.map(function (l) { const m = S.idx[l.mat_id]; const f = Officer.factorOf(m, l.unit_id); return '<li>' + U.esc(m.name) + ' — ' + U.n(l.qty) + ' × ' + U.money(l.price) + (f !== 1 ? ' (= ' + U.n(l.qty * f) + ' ' + U.esc(m.unit_name) + ')' : '') + '</li>'; }).join('');
       saving = true;
       const retry = pendingStockWrite('receive');
-      if (!(await U.confirm(retry ? 'ตรวจสอบผลรายการเดิม' : 'ยืนยันบันทึกรับเข้า', '<ul>' + sum + '</ul>รวม ' + U.$('#tot').textContent + ' บาท' + (retry ? ' · ส่งรายการเดิมด้วยรหัสเดิม หากบันทึกแล้วระบบจะคืนเลขเอกสารเดิม' : ''), retry ? 'ตรวจสอบรายการเดิม' : 'บันทึกรับเข้า'))) { saving = false; return; }
+      if (!(await U.confirm(retry ? 'ตรวจสอบผลรายการเดิม' : 'ยืนยันบันทึกรับเข้า', '<ul>' + sum + '</ul>รวม ' + $('#tot').textContent + ' บาท' + (retry ? ' · ส่งรายการเดิมด้วยรหัสเดิม หากบันทึกแล้วระบบจะคืนเลขเอกสารเดิม' : ''), retry ? 'ตรวจสอบรายการเดิม' : 'บันทึกรับเข้า'))) { saving = false; return; }
       const btn = this; btn.classList.add('busy'); btn.disabled = true;
       const sup = sups.find(function (s) { return s.name === F.sup.trim(); });
       try {
@@ -561,19 +585,29 @@ App.view('receive', {
         const r = await operation;
         completed = true;
         U.toast('บันทึกรับเข้า ' + r.rcv_no + ' แล้ว รวม ' + U.money(r.total) + ' บาท', 'ok', 5000);
-        S.forms.receive = null;
-        await App.refreshCatalog().catch(function () { U.toast('บันทึกรับเข้าแล้ว แต่อัปเดตยอดบนหน้าจอไม่ได้ กรุณาเปิดหน้าล่าสุด', 'warn', 6000); });
-        App.render();
+        if (el.isConnected) {
+          Object.assign(F, { sup: '', date: U.ymd(), inv: '', note: '', lines: [], imp: null });
+          $('#sup').value = ''; $('#dt').value = F.date; $('#inv').value = ''; $('#note').value = ''; $('#pick').value = '';
+          draw(); RcvImport.mount(F, draw);
+          btn.classList.remove('busy'); btn.disabled = false; completed = false;
+          syncStockPending(el, 'receive');
+          refreshRecent();
+        } else if (S.forms.receive === F) S.forms.receive = null;
+        App.refreshCatalog().catch(function () { U.toast('บันทึกรับเข้าแล้ว แต่อัปเดตยอดบนหน้าจอไม่ได้ กรุณาเปิดหน้าล่าสุด', 'warn', 6000); });
       } catch (er) { btn.classList.remove('busy'); btn.disabled = false; syncStockPending(el, 'receive'); U.toast(er.message, 'err', 6000); }
       finally { saving = false; }
     };
     syncStockPending(el, 'receive');
+    async function refreshRecent() {
     try {
-      const rc = await API.call('receipts', { limit: 10 });
-      U.$('#recent').innerHTML = rc.length ? '<div class="tablewrap"><table class="t"><thead><tr><th>เลขที่</th><th>วันที่</th><th>ผู้จำหน่าย</th><th>ใบส่งของ</th><th>รายการ</th><th class="num">รวม (บาท)</th></tr></thead><tbody>' +
+      await App.readView(el, 'receipts', { limit: 10 }, function (rc) {
+      $('#recent').innerHTML = rc.length ? '<div class="tablewrap"><table class="t"><thead><tr><th>เลขที่</th><th>วันที่</th><th>ผู้จำหน่าย</th><th>ใบส่งของ</th><th>รายการ</th><th class="num">รวม (บาท)</th></tr></thead><tbody>' +
         rc.map(function (r) { return '<tr><td>' + U.esc(r.rcv_no) + '</td><td>' + U.thShort(r.rcv_date + 'T00:00:00') + '</td><td>' + U.esc(r.sup_name || '-') + '</td><td>' + U.esc(r.invoice_no) + '</td><td>' +
           r.items.map(function (i) { return U.esc(i.name) + ' ' + U.n(i.qty) + ' ' + U.esc(i.unit); }).join('<br>') + '</td><td class="num">' + U.money(r.total) + '</td></tr>'; }).join('') + '</tbody></table></div>' : '<p class="muted">ยังไม่มีการรับเข้า</p>';
-    } catch (e) { U.$('#recent').innerHTML = App.errorBox(e); }
+      });
+    } catch (e) { if (el.isConnected) $('#recent').innerHTML = App.errorBox(e); }
+    }
+    await refreshRecent();
   }
 });
 

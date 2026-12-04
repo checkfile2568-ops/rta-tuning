@@ -17,6 +17,28 @@ const API = (function () {
   let realEpoch = '', workspaceChanged = false;
   const listeners = { session: [], catalog: [], workspace: [] };
   const writing = {};
+  // Display snapshots only. Writes and authorization always use fresh server responses.
+  const viewReads = new Map(), readFlights = new Map();
+  const displayActions = /^(queue|issuedList|myRequests|dashboard|receipts|reorderList)$/;
+  let viewRevision = 0;
+  function readContext() {
+    const user = typeof App !== 'undefined' && App.S.user;
+    return [token, training, realEpoch, user && user.code, user && user.role, user && user.dept_id].join('|');
+  }
+  function readKey(action, data) { return readContext() + '|' + action + '|' + canonical(data || {}); }
+  function clearReads() { viewRevision++; viewReads.clear(); readFlights.clear(); }
+  function peek(action, data) {
+    const entry = viewReads.get(readKey(action, data));
+    return entry && Date.now() - entry.at < 120000 ? { data: JSON.parse(JSON.stringify(entry.data)), at: entry.at } : null;
+  }
+  function read(action, data) {
+    if (!displayActions.test(action)) return call(action, data);
+    const key = readKey(action, data);
+    if (readFlights.has(key)) return readFlights.get(key);
+    const request = call(action, data).finally(function () { if (readFlights.get(key) === request) readFlights.delete(key); });
+    readFlights.set(key, request);
+    return request;
+  }
 
   function userCode() { return typeof App !== 'undefined' && App.S.user ? App.S.user.code : ''; }
   function pendingWrite(action) {
@@ -59,6 +81,8 @@ const API = (function () {
 
   async function call(action, data, opt) {
     opt = opt || {};
+    const displayKey = !opt.write && displayActions.test(action) ? readKey(action, data) : '';
+    const displayRevision = viewRevision;
     if (opt.write && !training && workspaceChanged) throw new ApiError('REAL_WORKSPACE_CHANGED', 'รอบข้อมูลเปลี่ยนแล้ว กรุณารีเฟรชก่อนบันทึก');
     if (!cfg.API_URL || /ใส่ URL/.test(cfg.API_URL)) throw new ApiError('NO_API', 'ยังไม่ได้ตั้งค่า API_URL ใน config.js');
     const body = { action: action, token: token, data: data || {} };
@@ -92,24 +116,33 @@ const API = (function () {
       const e = j.error || {};
       const err = new ApiError(e.code || 'ERROR', e.message || 'เกิดข้อผิดพลาด', e.details);
       if (/^(SESSION_EXPIRED|SESSION_REVOKED|PIN_CHANGE_REQUIRED)$/.test(err.code) && action !== 'login') {
+        clearReads();
         listeners.session.forEach(function (f) { f(err); });
       }
+      if (err.code === 'FORBIDDEN') clearReads();
       throw err;
+    }
+    if (opt.write) clearReads();
+    else if (displayKey && j.data !== undefined && displayRevision === viewRevision && displayKey === readKey(action, data)) {
+      if (viewReads.size >= 30) viewReads.delete(viewReads.keys().next().value);
+      viewReads.set(displayKey, { data: JSON.parse(JSON.stringify(j.data)), at: Date.now() });
     }
     return j.data;
   }
 
   return {
     call: call,
+    read: read, peek: peek, clearReads: clearReads, readContext: readContext,
+    readRevision: function () { return viewRevision; },
     scope: function () { return training; },
     epoch: function () { return realEpoch; },
     setTraining: function (g) {
       if (g && !/^[a-f0-9-]{36}$/i.test(g)) throw new Error('ชุดฝึกไม่ถูกต้อง');
-      Store.training.set(g || ''); training = g || ''; Store.setScope(training); lastCatVer = null;
+      clearReads(); Store.training.set(g || ''); training = g || ''; Store.setScope(training); lastCatVer = null;
     },
     write: function (action, data, uuid) { return /^(receive|importOpenings|approveRequest|rejectRequest|prepareRequest|issueRequest|issueEdit)$/.test(action) && !uuid ? durableWrite(action, data) : call(action, data, { write: true, uuid: uuid }); },
     pendingWrite: pendingWrite,
-    setToken: function (t) { token = t || ''; if (t) Store.token.set(t); else Store.token.del(); },
+    setToken: function (t) { clearReads(); token = t || ''; if (t) Store.token.set(t); else Store.token.del(); },
     token: function () { return token; },
     setCatalogVersion: function (v) { lastCatVer = v; },
     on: function (ev, fn) { listeners[ev].push(fn); }

@@ -105,11 +105,11 @@ App.view('dash', {
     };
     const load = async function () {
       const seq = ++loadSeq;
-      U.$('#body').innerHTML = '<div class="skel"></div><div class="skel"></div>';
+      if (!API.peek || !API.peek('dashboard', { dept_id: F.dept, fy: F.fy })) U.$('#body').innerHTML = '<div class="skel"></div><div class="skel"></div>';
       try {
-        const result = await API.call('dashboard', { dept_id: F.dept, fy: F.fy });
-        if (!el.isConnected || seq !== loadSeq) return;
-        d = result; draw();
+        await App.readView(el, 'dashboard', { dept_id: F.dept, fy: F.fy }, function (result) {
+          d = result; draw();
+        }, { active: function () { return seq === loadSeq; } });
       } catch (e) { if (el.isConnected && seq === loadSeq) el.querySelector('#body').innerHTML = App.errorBox(e); }
     };
     U.$('#dp').onchange = function () { F.dept = this.value; load(); };

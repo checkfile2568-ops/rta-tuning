@@ -503,20 +503,23 @@ App.view('my', {
     const F = S.forms.my = S.forms.my || { tab: 'open' };
     el.innerHTML = '<div class="page-h"><h1>คำขอของฉัน</h1><p>ติดตามสถานะ ยกเลิกก่อนจ่าย และพิมพ์ใบเบิก</p></div>' +
       '<div class="seg" id="tab"><button data-t="open">กำลังดำเนินการ</button><button data-t="done">ส่งมอบเสร็จสิ้น</button><button data-t="closed">ยกเลิก/ไม่อนุมัติ</button></div><div id="list" style="margin-top:16px"><div class="skel"></div><div class="skel"></div></div>';
-    let rows = [];
+    let rows = [], fresh = false;
+    const $ = function (s) { return el.querySelector(s); };
     const draw = function () {
-      U.$$('#tab button').forEach(function (b) { b.classList.toggle('on', b.dataset.t === F.tab); });
+      if (!el.isConnected) return;
+      U.$$('#tab button', el).forEach(function (b) { b.classList.toggle('on', b.dataset.t === F.tab); });
       const want = { open: ['RETURNED', 'PENDING_APPROVAL', 'PENDING_PREP', 'READY'], done: ['ISSUED'], closed: ['CANCELLED', 'REJECTED'] }[F.tab];
       const out = F.tab === 'open' ? Outbox.pending() : [];
       const list = rows.filter(function (r) { return want.indexOf(r.status) >= 0; })
         .sort(function (a, b) { return (a.status === 'RETURNED' ? 0 : 1) - (b.status === 'RETURNED' ? 0 : 1); });
-      U.$('#list').innerHTML = out.map(My.outCard).join('') + list.map(My.card).join('') ||
+      $('#list').innerHTML = out.map(My.outCard).join('') + list.map(My.card).join('') ||
         '<div class="empty">' + ICON('doc') + '<p>ไม่มีคำขอในหมวดนี้</p>' + (F.tab === 'open' ? '<a class="btn primary" href="#/req">เบิกวัสดุ</a>' : '') + '</div>';
     };
-    U.$('#tab').onclick = function (e) { const b = e.target.closest('[data-t]'); if (b) { F.tab = b.dataset.t; draw(); } };
-    U.$('#list').onclick = async function (e) {
+    $('#tab').onclick = function (e) { const b = e.target.closest('[data-t]'); if (b) { F.tab = b.dataset.t; draw(); } };
+    $('#list').onclick = async function (e) {
       const t = e.target.closest('button');
       if (!t) return;
+      if (!fresh && (t.dataset.cancel || t.dataset.fix || t.dataset.again)) { U.toast('กำลังตรวจข้อมูลล่าสุด กรุณารอสักครู่', 'info'); return; }
       if (t.dataset.cancel) {
         const r = rows.find(function (x) { return x.req_id === t.dataset.cancel; });
         if (!(await U.confirm('ยกเลิกคำขอ ' + r.req_no, r.status === 'READY' ? 'เจ้าหน้าที่เตรียมของไว้แล้ว — ยกเลิกแล้วระบบจะแจ้งให้นำของกลับเข้าคลัง' : 'ยืนยันยกเลิกคำขอนี้', 'ยกเลิกคำขอ', true))) return;
@@ -540,8 +543,8 @@ App.view('my', {
       }
     };
     draw();
-    try { rows = await API.call('myRequests', { limit: 100 }); } catch (e) { U.$('#list').innerHTML = App.errorBox(e); return; }
-    draw();
+    try { await App.readView(el, 'myRequests', { limit: 100 }, function (result, current) { rows = result; fresh = current; draw(); }); }
+    catch (e) { if (el.isConnected) $('#list').innerHTML = App.errorBox(e); }
   }
 });
 
