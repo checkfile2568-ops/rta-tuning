@@ -23,3 +23,13 @@ function inspectRepeatRequestPolicy() {
   const cats=T_('CATEGORIES').rows;
   Logger.log(JSON.stringify({version:API_VERSION,repeat:cats.filter(repeatCategory_).map(function(c){return c.name;}),rounds:rwCats_(),mode:cfg_('rw_mode','ALWAYS'),days:cfgNum_('rw_days',5),request_rule:cfg_('request_rule','ONE_PENDING')}));
 }
+/** Owner-only installation of the requested office round; retains duration and urgency. */
+function enableOfficeRequestRounds() {
+  TRAINING_SCOPE_=null;resetDb_();
+  const office=T_('CATEGORIES').rows.filter(function(c){return String(c.name||'').trim()==='วัสดุสำนักงาน';})[0];
+  if(!office)throw appErr_('BAD_CAT','ไม่พบหมวดวัสดุสำนักงาน');
+  const data={mode:'MONTHLY',days:cfgNum_('rw_days',5),cats:[String(office.cat_id)],urgent_enabled:cfgBool_('urgent_enabled',true)};
+  const ctx={user:{code:'EDITOR_OWNER',name:'เจ้าของโครงการ',role:'ADMIN'},uuid:Utilities.getUuid(),action:'requestWindowSave',real_epoch:realTrialEpoch_()};
+  runOp_(ctx,'requestWindowSave',data,function(w){return apiRequestWindowSave_(ctx,data,w);});
+  inspectRepeatRequestPolicy();
+}

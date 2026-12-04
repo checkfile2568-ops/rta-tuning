@@ -8,6 +8,8 @@
 
 อัปเดตจาก export หลังบ้าน 1.15.0 ด้วย `python upgrade.py <private-export> <private-candidate>` เก็บไฟล์ backend เต็มไว้ส่วนตัว แล้วเผยแพร่ deployment เดิม ก่อน merge หน้าเว็บ ทะเบียนเดิมไม่ต้อง migrate
 
-ทดสอบสังเคราะห์ 95/95: regression archive/e-sign/print/approval/stock/loading 86 กรณี และ policy 9 กรณี (ONE_PENDING, NO_DUP_MAT, ใบผสม, รอบปิด, ยื่นใบแก้ไข, ยอดคงเหลือ/เพดาน/ปิดรับ/วัสดุปิดใช้งาน, idempotency, หมวดไม่รู้จัก) Syntax rounds.js และ diff check ผ่าน ไม่สร้างคำขอเบิกจริงแทนผู้ใช้
+ตรวจค่าจริงก่อนเผยแพร่พบ `rw_mode=ALWAYS`, `rw_days=5`, `rw_cats=C01` (วัสดุสำนักงาน) จึงใช้ `enableOfficeRequestRounds` โดยเจ้าของเพื่อเปลี่ยนเป็น MONTHLY เฉพาะสำนักงานตามคำสั่งผู้ใช้ เก็บระยะเวลา 5 วันทำการและการยื่นเร่งด่วนเดิม ใช้ write lock/audit ของ requestWindowSave ไม่ทำรายการเบิกจริง
+
+ทดสอบสังเคราะห์ 96/96: regression archive/e-sign/print/approval/stock/loading 86 กรณี และ policy 10 กรณี (ONE_PENDING, NO_DUP_MAT, ใบผสม, รอบปิด, ยื่นใบแก้ไข, ยอดคงเหลือ/เพดาน/ปิดรับ/วัสดุปิดใช้งาน, idempotency, หมวดไม่รู้จัก) Syntax rounds.js และ diff check ผ่าน ไม่สร้างคำขอเบิกจริงแทนผู้ใช้
 
 ย้อนกลับ: ชี้ backend deployment กลับ version 20 (API 1.15.0) แล้ว revert PR หน้าเว็บรุ่นนี้ ไม่ต้องลบคำขอใหม่ที่ถูกสร้างระหว่างใช้รุ่นนี้; ข้อมูลและประวัติยังคงอยู่
