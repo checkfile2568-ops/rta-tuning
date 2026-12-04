@@ -38,7 +38,7 @@ const RW = (function () {
     const how = '<details class="rw-how"><summary>การเบิกเป็นรอบคืออะไร</summary><ul>' +
       '<li>งานพัสดุเปิดรับคำขอ<b>' + cats + '</b>เดือนละ 1 รอบ เริ่มวันทำการแรกของเดือน รวม ' + w.days + ' วันทำการ</li>' +
       '<li>ปิดรับเวลา ' + U.esc(w.close || '16:30') + ' น. ของวันสุดท้าย · ไม่นับเสาร์–อาทิตย์และวันหยุดราชการ</li>' +
-      '<li>วัสดุหมวดอื่น เช่น วัสดุคอมพิวเตอร์ ยื่นได้ทุกวันตามปกติ</li>' +
+      '<li>วัสดุคอมพิวเตอร์ วัสดุไฟฟ้า และวัสดุก่อสร้าง เบิกซ้ำได้ทุกวัน ไม่จำกัดรอบต่อเดือน แม้มีใบเดิมรอดำเนินการ</li>' +
       '<li>นอกรอบ: เลือกของใส่ตะกร้าเก็บเป็นร่างไว้ได้ แล้วกดส่งเมื่อเปิดรอบ' + (w.urgent_enabled ? ' · ถ้าจำเป็นต้องใช้ทันที ยื่น <b>“ขอเบิกวัสดุเร่งด่วน”</b> พร้อมเหตุผล ให้หัวหน้าเจ้าหน้าที่พัสดุพิจารณา' : '') + '</li>' +
       '<li>ใบที่ถูกส่งกลับแก้ไข ยื่นใบเดิมได้แม้ปิดรอบแล้ว</li></ul></details>';
     if (s.open) {
@@ -73,7 +73,7 @@ App.view('rounds', {
     const S = App.S;
     if (!S.catalog) await App.loadCatalog(true);
     const w = RW.cfg();
-    const cats = (S.catalog.categories || []).filter(function (c) { return c.active !== false; });
+    const cats = (S.catalog.categories || []).filter(function (c) { return c.active !== false && (w.repeat_cats || []).indexOf(String(c.cat_id)) < 0; });
     const F = { mode: w.mode, days: w.days || 5, cats: (w.cats || []).slice(), urgent: w.urgent_enabled !== false };
     if (!F.cats.length) cats.forEach(function (c) { if (c.name === 'วัสดุสำนักงาน') F.cats.push(String(c.cat_id)); });
     const s = RW.state();
@@ -90,7 +90,7 @@ App.view('rounds', {
       '<p class="small muted">ปิดรับเวลา 16:30 น. ของวันทำการสุดท้าย · ไม่นับเสาร์–อาทิตย์และวันหยุดราชการ</p>' +
       '<div class="field"><span>หมวดที่ต้องเบิกตามรอบ</span><div class="rw-cats">' + cats.map(function (c) {
         return '<label class="check"><input type="checkbox" name="cat" value="' + U.esc(c.cat_id) + '"' + (F.cats.indexOf(String(c.cat_id)) >= 0 ? ' checked' : '') + '> ' + U.esc(c.name) + '</label>';
-      }).join('') + '</div><small class="muted">หมวดที่ไม่เลือก (เช่น วัสดุคอมพิวเตอร์) ยื่นได้ทุกวัน</small></div>' +
+      }).join('') + '</div><small class="muted">วัสดุคอมพิวเตอร์ วัสดุไฟฟ้า และวัสดุก่อสร้าง เบิกซ้ำได้ทุกวัน ไม่จำกัดรอบต่อเดือน</small></div>' +
       '<label class="check rw-urgent"><input type="checkbox" name="urgent"' + (F.urgent ? ' checked' : '') + '> <span><b>เปิดรับ “ขอเบิกวัสดุเร่งด่วน”</b><br><small class="muted">นอกรอบ ผู้ขอยื่นได้พร้อมเหตุผล — ใบจะมีป้าย “เร่งด่วน” ขึ้นก่อนในหน้าอนุมัติของหัวหน้าเจ้าหน้าที่พัสดุ</small></span></label>' +
       '<p class="small muted rw-hol">' + (s.on && s.w.ext_holidays === false ? '⚠ อ่านชีตวันหยุดของระบบนัดพิจารณาคดีไม่ได้ ระบบใช้วันหยุดที่บันทึกในระบบนี้แทน' : 'วันหยุดราชการอ่านจากชีตวันหยุดของระบบนัดพิจารณาคดี (อ่านอย่างเดียว) ร่วมกับวันหยุดในระบบนี้') + '</p>' +
       '</div>' +
