@@ -71,7 +71,8 @@ App.view('dash', {
       const seq = drawSeq;
       const k = d.kpi;
       const st = k.by_status || {};
-      U.$('#body').innerHTML = '<div class="kpis tint bento-metrics">' + Admin.kpi('จำนวนใบเบิก', U.n(k.req_count), 'รอจัดเตรียม ' + (st.PENDING_PREP || 0) + ' · พร้อมรับ ' + (st.READY || 0) + ' · จ่ายแล้ว ' + (st.ISSUED || 0) + ' · ยกเลิก ' + (st.CANCELLED || 0)) +
+      U.$('#body').innerHTML = '<div class="kpis tint bento-metrics">' + Admin.kpi('จำนวนใบเบิก', U.n(k.req_count), 'รอจัดเตรียม ' + (st.PENDING_PREP || 0) + ' · พร้อมรับ ' + (st.READY || 0) + ' · จ่ายแล้ว ' + (st.ISSUED || 0) + ' · ยกเลิก ' + (st.CANCELLED || 0) +
+        [['PENDING_APPROVAL', 'รออนุมัติ'], ['RETURNED', 'ส่งกลับแก้ไข'], ['REJECTED', 'ไม่อนุมัติ']].map(function (x) { return st[x[0]] ? ' · ' + x[1] + ' ' + st[x[0]] : ''; }).join('')) +
         Admin.kpi('รายการที่จ่าย', U.n(k.lines_issued), U.n(k.materials_used) + ' ชนิดวัสดุ') +
         Admin.kpi('เวลาเฉลี่ยยื่นถึงส่งมอบ', k.avg_lead_days === null ? '—' : k.avg_lead_days + ' วัน', 'วันทำการ · มัธยฐาน ' + (k.median_lead_days === null ? '—' : k.median_lead_days) + ' · ค้างเกิน ' + k.lead_alert_days + ' วัน ' + k.open_over_days + ' ใบ') +
         (d.can_value ? Admin.kpi('มูลค่าเบิกจ่าย', U.money(k.value_issued), 'บาท') + Admin.kpi('มูลค่าคงคลัง ณ วันนี้', U.money(k.inventory_value), 'บาท · ' + U.n(k.inventory_items) + ' รายการมียอด') +
