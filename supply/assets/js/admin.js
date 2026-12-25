@@ -15,11 +15,11 @@ const Admin = (function () {
       '<a class="card" href="#/backup" style="text-decoration:none"><h3>สำรองข้อมูล</h3><p class="muted small">สำรองทันที และตรวจสำเนาเทียบข้อมูลจริง</p></a>' +
       '<a class="card" href="#/reconcile" style="text-decoration:none"><h3>กระทบยอด</h3><p class="muted small">ตรวจยอดคงเหลือ ยอดจอง มูลค่า กับ ledger</p></a></nav>';
     try {
-      const d = await Smooth.homeRead('dashboard', { dept_id: 'ALL' });
-      if (!el.isConnected) return;
+      await App.readView(el, 'dashboard', { dept_id: 'ALL' }, function (d) {
       el.querySelector('#k').innerHTML = kpi('ใบเบิกปีงบนี้', U.n(d.kpi.req_count), 'ใบ') + kpi('รายการที่จ่าย', U.n(d.kpi.lines_issued), 'รายการ') +
         (d.can_value ? kpi('มูลค่าเบิกจ่าย', U.money(d.kpi.value_issued), 'บาท') + kpi('มูลค่าคงคลัง', U.money(d.kpi.inventory_value), 'บาท · ' + U.n(d.kpi.inventory_items) + ' รายการ') : '') +
         kpi('คำขอค้างเกิน ' + d.kpi.lead_alert_days + ' วันทำการ', U.n(d.kpi.open_over_days), 'ใบ');
+      }, { keep: true, read: function () { return Smooth.homeRead('dashboard', { dept_id: 'ALL' }); } });
     } catch (e) { if (el.isConnected) el.querySelector('#k').innerHTML = App.errorBox(e); }
   }
   function kpi(t, v, s) { return '<div class="kpi"><small>' + U.esc(t) + '</small><b>' + v + '</b><span>' + U.esc(s || '') + '</span></div>'; }
@@ -54,7 +54,7 @@ App.view('users', {
       '<p class="small muted">ปุ่ม "คัดลอกข้อความแจ้ง" ในแถวที่มีปัญหา ใช้ส่งต่อทาง LINE/ข้อความให้ผู้ใช้ทำเองได้</p></details></div>' +
       '<div class="chips" id="flt"></div>' +
       '<div class="search">' + ICON('search') + '<input id="q" type="search" placeholder="ค้นหาชื่อหรือส่วนงาน" value="' + U.esc(F.q) + '"></div><div id="t"><div class="skel"></div></div>';
-    const [acc, ms] = await Promise.all([API.call('accounts'), API.call('masters')]);
+    await App.readPage(el, [['accounts'], ['masters']], function ([acc, ms]) {
     const roles = [['USER', 'ผู้ขอเบิก'], ['HEAD', 'หัวหน้าส่วน'], ['OFFICER', 'เจ้าหน้าที่พัสดุ'], ['SUPPLY_HEAD', 'หัวหน้าเจ้าหน้าที่พัสดุ / ผู้สั่งจ่ายวัสดุ'], ['ADMIN', 'ผู้ดูแลระบบ'], ['NONE', 'ไม่ให้เข้า']];
     const depts = ms.departments.filter(function (d) { return d.active; });
     const issue = function (a) {
@@ -173,6 +173,7 @@ App.view('users', {
         }
       } catch (er) { U.toast(er.message, 'err', 6000); }
     };
+    }, { guard: '#acct-add,#t button,#t input,#t select' });
   }
 });
 
@@ -180,7 +181,7 @@ App.view('users', {
 App.view('depts', {
   title: 'ส่วนงาน', roles: ['ADMIN'],
   render: async function (el) {
-    const ms = await API.call('masters');
+    await App.readPage(el, [['masters']], function ([ms]) {
     el.innerHTML = '<div class="page-h row"><div><h1>ส่วนงาน</h1><p>"คำเรียกอื่น" ใช้จับคู่ข้อความส่วนงานในบัญชีผู้ใช้อัตโนมัติ · หัวหน้าส่วนตั้งที่หน้าผู้ใช้และสิทธิ์</p></div><span class="spacer"></span><button class="btn primary" id="add">' + ICON('plus') + 'เพิ่มส่วนงาน</button></div>' +
       '<div class="tablewrap"><table class="t"><thead><tr><th class="num">ลำดับ</th><th>ส่วนงาน</th><th>คำเรียกอื่น</th><th>หัวหน้าส่วน</th><th>สถานะ</th></tr></thead><tbody id="tb">' +
       ms.departments.map(function (d) { return '<tr class="click" data-id="' + U.esc(d.dept_id) + '"><td class="num">' + d.order + '</td><td><b>' + U.esc(d.name) + '</b></td><td>' + U.esc(d.aliases) + '</td><td>' + U.esc(d.head_name || '—') + '</td><td>' + (d.active ? '<span class="badge ok">ใช้งาน</span>' : '<span class="badge gray">ปิด</span>') + '</td></tr>'; }).join('') +
@@ -197,6 +198,7 @@ App.view('depts', {
     };
     U.$('#add').onclick = function () { edit(null); };
     U.$('#tb').onclick = function (e) { const tr = e.target.closest('tr[data-id]'); if (tr) edit(ms.departments.find(function (d) { return d.dept_id === tr.dataset.id; })); };
+    }, { guard: '#add,#tb tr' });
   }
 });
 
@@ -204,9 +206,9 @@ App.view('depts', {
 App.view('master', {
   title: 'ข้อมูลหลัก', roles: ['ADMIN'],
   render: async function (el) {
-    await App.loadCatalog(true);
     const S = App.S;
-    const ms = await API.call('masters');
+    const view = function (ms) { return [ms, S.catalog.categories, S.catalog.units]; };
+    await App.readPage(el, null, function ([ms]) {
     el.innerHTML = '<div class="page-h"><h1>หมวด · หน่วยนับ · วันหยุด</h1><p>หน่วยนับเป็นคำมาตรฐานให้เลือกจากดรอปดาวน์ ไม่ให้พิมพ์สะกดซ้ำ</p></div>' +
       '<div class="grid2"><div class="card"><div class="row"><h3 style="margin:0">หมวดหมู่วัสดุ</h3><span class="spacer"></span><button class="btn sm" id="addc">' + ICON('plus') + 'เพิ่ม</button></div><ul class="mlist" id="cl">' +
       S.catalog.categories.map(function (c) { return '<li class="row" style="padding:8px 0;border-bottom:1px solid var(--line-2)"><span>' + c.order + '. ' + U.esc(c.name) + (c.active ? '' : ' <span class="badge gray">ปิด</span>') + '</span><span class="spacer"></span><button class="btn sm ghost" data-c="' + U.esc(c.cat_id) + '">แก้ไข</button></li>'; }).join('') + '</ul></div>' +
@@ -234,6 +236,9 @@ App.view('master', {
       if (v) save('saveHoliday', v);
     };
     U.$('#hl').onclick = function (e) { const b = e.target.closest('[data-h]'); if (b) save('saveHoliday', { date: b.dataset.h, remove: true }); };
+    }, { guard: '.card button',
+      peek: function () { const hit = S.catalog && API.peek('masters'); return hit ? { data: view(hit.data) } : null; },
+      read: function () { return Promise.all([App.loadCatalog(true), API.read('masters')]).then(function (r) { return view(r[1]); }); } });
   }
 });
 
@@ -241,7 +246,7 @@ App.view('master', {
 App.view('settings', {
   title: 'ตั้งค่าระบบ', roles: ['ADMIN'],
   render: async function (el) {
-    const r = await API.call('getConfig');
+    await App.readPage(el, [['getConfig']], function ([r]) {
     const c = r.config;
     const lab = { ONE_PENDING: '1 ใบค้างต่อคน (ตามคู่มือ)', NO_DUP_MAT: 'ห้ามวัสดุซ้ำในคำขอค้าง', NONE: 'ไม่จำกัด', AVG: 'ถัวเฉลี่ยถ่วงน้ำหนัก', FIFO: 'เข้าก่อนออกก่อน (FIFO)' , AUTO: 'อัตโนมัติ — ระบบจัดทำร่างทุกวันที่ 1', MANUAL: 'เจ้าหน้าที่พัสดุจัดทำเอง'};
     const field = function (k) {
@@ -280,6 +285,7 @@ App.view('settings', {
       try { const x = await API.write('saveConfig', { values: vals }); U.toast('บันทึกแล้ว ' + Object.keys(x.changed).length + ' ค่า', 'ok'); await App.refreshMe(); App.render(); }
       catch (er) { U.toast(er.message, 'err', 6000); }
     };
+    }, { guard: '#f input,#f select,#f button' });
   }
 });
 
@@ -289,10 +295,11 @@ App.view('backup', {
   render: async function (el) {
     el.innerHTML = '<div class="page-h row"><div><h1>สำรองข้อมูล</h1><p>สำรองอัตโนมัติทุกคืนวันอาทิตย์ (เก็บ 8 สัปดาห์) · กู้คืนจาก editor ด้วย restoreFromBackup(รหัสไฟล์)</p></div><span class="spacer"></span><button class="btn primary" id="now">' + ICON('db') + 'สำรองทันที</button></div><div id="t"><div class="skel"></div></div>';
     const load = async function () {
-      const rows = await API.call('listBackups');
+      await App.readView(el, 'listBackups', {}, function (rows) {
       U.$('#t').innerHTML = rows.length ? '<div class="tablewrap"><table class="t"><thead><tr><th>ชื่อสำเนา</th><th>เวลา</th><th>ประเภท</th><th></th></tr></thead><tbody>' +
         rows.map(function (b) { return '<tr><td>' + U.esc(b.name) + '<br><small class="muted">' + U.esc(b.id) + '</small></td><td>' + U.thDateTime(b.at) + '</td><td>' + (b.kind === 'AUTO' ? 'อัตโนมัติ' : 'สำรองทันที') + '</td><td><button class="btn sm" data-v="' + U.esc(b.id) + '">ตรวจสำเนา</button></td></tr>'; }).join('') +
         '</tbody></table></div>' : '<p class="muted">ยังไม่มีสำเนา</p>';
+      }, { keep: true });
     };
     U.$('#now').onclick = async function () {
       this.classList.add('busy');

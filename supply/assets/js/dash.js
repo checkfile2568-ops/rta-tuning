@@ -8,6 +8,9 @@ App.view('dash', {
     el.classList.add('bento-surface');
     const S = App.S;
     const F = S.forms.dash = S.forms.dash || { dept: S.user.dept_id || 'ALL', fy: U.fy(), tab: 'hist', q: '' };
+    // 1.23.0 เมนู "สถิติ/ประวัติ" เปิดที่สรุปสถิติก่อนทุกครั้ง · ยกเว้นคลิกส่วนงานจากกราฟซึ่งพาไปดูประวัติของส่วนงานนั้น
+    if (ApprovedArchives.allowed() && !F.stay) F.tab = 'stat';
+    F.stay = false;
     F.open = F.open || {};
     const fyNow = U.fy();
     el.innerHTML = '<div class="page-h"><h1>ประวัติการเบิกและสถิติ</h1><p>ดูได้ว่าแต่ละส่วนงานเคยเบิกอะไรไปบ้าง · เริ่มที่ส่วนงานของคุณ</p></div>' +
@@ -94,7 +97,7 @@ App.view('dash', {
       charts.push(new Chart(U.$('#c2'), { type: 'bar', data: { labels: d.top.map(function (t) { return t.name; }), datasets: [{ label: 'ครั้ง', data: d.top.map(function (t) { return t.times; }), backgroundColor: navy, borderRadius: 6 }] },
         options: { indexAxis: 'y', maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { x: { beginAtZero: true, ticks: { precision: 0 } } } } }));
       if (U.$('#c3')) charts.push(new Chart(U.$('#c3'), { type: 'bar', data: { labels: d.by_dept.map(function (x) { return x.name; }), datasets: [{ label: 'รายการที่จ่าย', data: d.by_dept.map(function (x) { return x.lines; }), backgroundColor: gold, borderRadius: 6 }] },
-        options: { indexAxis: 'y', maintainAspectRatio: false, plugins: { legend: { display: false } }, onClick: function (e, els) { if (els.length) { F.dept = d.by_dept[els[0].index].dept_id; F.tab = 'hist'; App.render(); } } } }));
+        options: { indexAxis: 'y', maintainAspectRatio: false, plugins: { legend: { display: false } }, onClick: function (e, els) { if (els.length) { F.dept = d.by_dept[els[0].index].dept_id; F.tab = 'hist'; F.stay = true; App.render(); } } } }));
       if (U.$('#c4')) charts.push(new Chart(U.$('#c4'), { type: 'bar', data: { labels: d.by_cat.map(function (x) { return x.name; }), datasets: [{ label: 'บาท', data: d.by_cat.map(function (x) { return x.value; }), backgroundColor: navy, borderRadius: 6 }] },
         options: { maintainAspectRatio: false, plugins: { legend: { display: false } } } }));
     };
@@ -110,7 +113,7 @@ App.view('dash', {
       try {
         await App.readView(el, 'dashboard', { dept_id: F.dept, fy: F.fy }, function (result) {
           d = result; draw();
-        }, { active: function () { return seq === loadSeq; } });
+        }, { keep: true, active: function () { return seq === loadSeq; } });
       } catch (e) { if (el.isConnected && seq === loadSeq) el.querySelector('#body').innerHTML = App.errorBox(e); }
     };
     U.$('#dp').onchange = function () { F.dept = this.value; load(); };

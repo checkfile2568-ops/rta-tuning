@@ -1,7 +1,7 @@
 /* 1.19.1 · Original PIN loading, subtle route progress, authenticated home prefetch and counters. */
 'use strict';
 const Smooth = (function () {
-  let warm = null, stopMetrics = function () {};
+  let warm = null, stopMetrics = function () {}, metricRoot = null;
   let assetWarm = false, currentRoute = null, loginTimer = null, loginPhase = 0;
   function prepareAssets() {
     if (assetWarm) return;
@@ -36,7 +36,7 @@ const Smooth = (function () {
     const role = me.user.role;
     const action = role === 'ADMIN' ? 'dashboard' : /^(OFFICER|SUPPLY_HEAD)$/.test(role) ? 'queue' : 'myRequests';
     const data = action === 'dashboard' ? { dept_id: 'ALL' } : action === 'myRequests' ? { limit: 5 } : {};
-    const entry = { action: action, data: JSON.stringify(data), context: context(), at: Date.now() };
+    const entry = { action: action, data: JSON.stringify(data), context: context(), at: Date.now(), revision: API.readRevision ? API.readRevision() : 0 };
     // Rejections are consumed here: a failed warm request must never cause an unhandled rejection.
     entry.result = API.call(action, data).then(function (value) { return { value: value }; }, function (error) { return { error: error }; });
     warm = entry;
@@ -46,10 +46,64 @@ const Smooth = (function () {
     const entry = warm;
     warm = null;
     if (!entry || entry.action !== action || entry.data !== JSON.stringify(data) || entry.context !== context() || Date.now() - entry.at > 30000) return API.call(action, data);
-    return entry.result.then(function (r) { if (r.error) throw r.error; return r.value; });
+    return entry.result.then(function (r) {
+      if (r.error) throw r.error;
+      if (API.remember && entry.context === context() && entry.revision === API.readRevision()) API.remember(action, data, r.value);
+      return r.value;
+    });
+  }
+
+  /* ---------- 1.23.0 โหลดเมนูที่ใช้บ่อยไว้ล่วงหน้า ----------
+   * เริ่มหลังหน้าปัจจุบันแสดงครบ · ครั้งละไม่เกิน 2 คำสั่ง · เฉพาะเมนูที่บทบาทนั้นเปิดได้ · เก็บในหน่วยความจำของแท็บเท่านั้น
+   * พลาดได้: เมนูนั้นจะโหลดเองตามปกติ · ไม่โหลดคำขออนุมัติ ลายเซ็น PDF กระทบยอด หรือประวัติการใช้งานล่วงหน้า */
+  const WARM_LIMIT = 2, WARM_GAP = 60000;
+  let warmed = {}, warmTimer = null;
+  function menuPlan() {
+    const S = App.S, role = S.user.role, dash = S.forms.dash || {}, archive = S.forms.approvedArchive || {};
+    const officer = role === 'OFFICER' || role === 'SUPPLY_HEAD', admin = role === 'ADMIN';
+    const plan = officer ? [['queue'], ['issuedList']] : [];
+    plan.push(['dashboard', { dept_id: dash.dept || S.user.dept_id || 'ALL', fy: dash.fy || U.fy() }]);
+    if (!officer && !admin) return plan.concat([['myRequests', { limit: 100 }]]);
+    if (admin) plan.push(['accounts'], ['masters'], ['getConfig']);
+    else plan.push(['masters'], ['receipts', { limit: 10 }], ['reorderList']);
+    if (S.cfg.approved_archive_version >= 1) plan.push(['approvedArchiveList', { ym: archive.ym || U.ymd().slice(0, 7), dept_id: archive.dept || 'ALL' }]);
+    plan.push(['monthlyList', undefined, function (list) {
+      const ym = Monthly.pick(list, (S.forms.monthly || {}).ym);
+      return ym ? ['monthlyGet', { ym: ym }] : null;
+    }]);
+    if (admin) plan.push(['listBackups']);
+    return plan;
+  }
+  function warmMenus(route) {
+    if (!API.peek || !API.read || !App.S.user || document.hidden) return;
+    const connection = navigator.connection;
+    if (connection && (connection.saveData || /(^|-)2g$/.test(connection.effectiveType || ''))) return;
+    const owner = API.readContext();
+    // หน้าเดิมที่รีเฟรชตัวเองทุกนาทีไม่นับเป็นการเปิดเมนู จึงไม่โหลดซ้ำ
+    if (warmed.owner === owner && (warmed.route === route || Date.now() - warmed.at < WARM_GAP)) return;
+    warmed = { owner: owner, route: route, at: Date.now() };
+    clearTimeout(warmTimer);
+    warmTimer = setTimeout(function () {
+      if (!App.S.user || owner !== API.readContext()) return;
+      const plan = menuPlan();
+      let stopped = false;
+      const worker = async function () {
+        while (plan.length && !stopped && owner === API.readContext()) {
+          const item = plan.shift();
+          try {
+            const hit = API.peek(item[0], item[1]);
+            const value = hit ? hit.data : await API.read(item[0], item[1]);
+            const next = item[2] && item[2](value);
+            if (next) plan.unshift(next);
+          } catch (e) { if (/^(NETWORK|SESSION_|FORBIDDEN|PIN_CHANGE)/.test(e.code || '')) stopped = true; }
+        }
+      };
+      for (let i = 0; i < WARM_LIMIT; i++) worker();
+    }, 300);
   }
   function metrics(root) {
-    stopMetrics();
+    if (root && root === metricRoot) return;   // หน้านี้เริ่มนับตัวเลขไปแล้วตอนแสดงข้อมูลที่จำไว้
+    stopMetrics(); metricRoot = root || null;
     if (!root) return;
     const seen = new WeakSet(), active = new Map(), pending = new Map();
     const media = window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : { matches: false };
@@ -133,5 +187,5 @@ const Smooth = (function () {
     timer = setTimeout(function () { if (currentRoute === owner && el.isConnected) bar.hidden = false; }, 180);
     return function () { if (currentRoute === owner) owner.cancel(); };
   }
-  return { prepareAssets: prepareAssets, prepareHome: prepareHome, homeRead: homeRead, metrics: metrics, routeLoading: routeLoading, loginLoading: loginLoading };
+  return { warmMenus: warmMenus, prepareAssets: prepareAssets, prepareHome: prepareHome, homeRead: homeRead, metrics: metrics, routeLoading: routeLoading, loginLoading: loginLoading };
 })();

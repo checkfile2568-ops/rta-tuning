@@ -26,22 +26,23 @@ const ApprovedArchives = (function () {
       '<label class="field"><span>สถานะ</span><select class="input" id="ar-status"><option value="ALL">ทุกสถานะ</option>'+['PENDING_PREP','READY','ISSUED','CANCELLED','RETURNED','REJECTED'].map(function(s){return '<option value="'+s+'">'+U.esc(ST_TH[s])+'</option>';}).join('')+'</select></label><span class="spacer"></span><button class="btn" id="ar-refresh">'+ICON('refresh')+'โหลดใหม่</button></div>'+ 
       '<p class="small muted">PDF เก็บอัตโนมัติเบื้องหลัง แยกโฟลเดอร์เดือน → ส่วนงาน · เมื่อข้อมูลหรือลายเซ็นเปลี่ยน จะเก็บเป็นฉบับใหม่และรักษาฉบับเดิมไว้</p><div id="ar-auto" class="small muted"></div></div>'+ 
       '<div class="card"><div id="ar-summary" role="status" aria-live="polite"></div><div class="row" style="margin-top:12px"><button class="btn" id="ar-prepare">เตรียม PDF ที่ยังไม่พร้อม</button><label class="field" style="min-width:220px;max-width:380px;flex:1"><span>ชุดดาวน์โหลด PDF รายเดือน (ZIP)</span><select class="input" id="ar-part"></select></label><button class="btn primary" id="ar-zip">'+ICON('download')+'ดาวน์โหลด ZIP</button></div><p class="small muted">ZIP รวมทุกสถานะของเดือนและส่วนงานที่เลือก แยกโฟลเดอร์ส่วนงานภายในไฟล์ · ชุดละไม่เกิน 12 ใบ เพื่อให้ดาวน์โหลดบนมือถือได้</p></div><div id="ar-list"><div class="skel"></div></div>';
-    const $=q=>el.querySelector(q),active=()=>el.isConnected;let data=null,sequence=0,working=false;
+    const $=q=>el.querySelector(q),active=()=>el.isConnected;let data=null,fresh=false,sequence=0,working=false;
     $('#ar-month').innerHTML='<option value="'+F.ym+'">'+monthLabel(F.ym)+'</option>';$('#ar-dept').value=F.dept;$('#ar-status').value=F.status;
     function draw() {
       if(!active()||!data)return;
       $('#ar-auto').textContent=data.automatic?'เปิดการจัดเก็บอัตโนมัติแล้ว · ระบบทยอยตรวจและเก็บ PDF ทุก 15 นาที':'ยังไม่ได้เปิดงานจัดเก็บอัตโนมัติ · ใช้ปุ่มเตรียม PDF ได้ และแจ้งผู้ดูแลให้เปิดงานอัตโนมัติ';
       $('#ar-summary').textContent=monthLabel(data.ym)+' · '+data.total+' ใบ · PDF พร้อม '+data.ready+' ใบ · รอจัดเก็บ '+(data.total-data.ready)+' ใบ';
       const parts=Math.ceil(data.total/data.zip_size);$('#ar-part').innerHTML=Array.from({length:parts},function(_,i){return '<option value="'+(i+1)+'">ชุด '+(i+1)+' / '+parts+' (ใบ '+(i*data.zip_size+1)+'–'+Math.min((i+1)*data.zip_size,data.total)+')</option>';}).join('');
-      $('#ar-zip').disabled=working||!data.total||data.ready!==data.total;$('#ar-prepare').disabled=working||data.ready===data.total;
+      $('#ar-zip').disabled=working||!fresh||!data.total||data.ready!==data.total;$('#ar-prepare').disabled=working||!fresh||data.ready===data.total;
       const rows=data.rows.filter(function(r){return F.status==='ALL'||r.status===F.status;});
       $('#ar-list').innerHTML=rows.length?'<div class="card"><div class="tablewrap"><table class="t"><thead><tr><th>ใบเบิก / ส่วนงาน</th><th>อนุมัติเมื่อ</th><th>สถานะปัจจุบัน</th><th>PDF ที่เก็บ</th><th>ตรวจสอบ</th></tr></thead><tbody>'+rows.map(function(r){return '<tr><td><b>'+U.esc(r.req_no)+'</b><br>'+U.esc(r.dept_name)+'<br><small>'+U.esc(r.requester)+'</small></td><td>'+U.thDateTime(r.approved_at)+'</td><td>'+stBadge(r.status)+(r.signed_then_edited?'<br><small class="text-warn">แก้ไขหลังลงนาม</small>':'')+'</td><td>'+(r.ready?'พร้อม · '+U.thDateTime(r.saved_at):'รอจัดเก็บฉบับล่าสุด')+'</td><td><div class="acts">' +(r.archived_only?'<span class="small muted">ใบในคลังเอกสาร</span>':'<a class="btn sm" href="#/print/'+encodeURIComponent(r.req_id)+'">ดูใบล่าสุด</a>')+'<button class="btn sm" data-pdf="'+U.esc(r.req_id)+'">ดู / โหลด PDF</button><button class="btn sm ghost" data-versions="'+U.esc(r.req_id)+'">ฉบับที่เก็บ</button></div></td></tr>';}).join('')+'</tbody></table></div></div>':'<div class="empty"><p>ไม่มีคำขอที่อนุมัติแล้วในเงื่อนไขนี้</p></div>';
     }
     async function load() {
-      const seq=++sequence;data=null;$('#ar-zip').disabled=true;$('#ar-prepare').disabled=true;$('#ar-summary').textContent='กำลังโหลดรายการคำขออนุมัติ…';$('#ar-list').innerHTML='<div class="skel"></div>';
-      try {const result=await API.call('approvedArchiveList',{ym:F.ym,dept_id:F.dept});if(!active()||seq!==sequence)return;data=result;
-        $('#ar-month').innerHTML=data.months.map(function(m){return '<option value="'+m+'">'+monthLabel(m)+'</option>';}).join('');$('#ar-month').value=F.ym;draw();}
-      catch(e){if(active()&&seq===sequence)$('#ar-list').innerHTML=App.errorBox(e);}
+      const seq=++sequence,query={ym:F.ym,dept_id:F.dept},hit=API.peek&&API.peek('approvedArchiveList',query);data=null;fresh=false;$('#ar-zip').disabled=true;$('#ar-prepare').disabled=true;$('#ar-summary').textContent='กำลังโหลดรายการคำขออนุมัติ…';$('#ar-list').innerHTML='<div class="skel"></div>';
+      const show=function(result){data=result;$('#ar-month').innerHTML=data.months.map(function(m){return '<option value="'+m+'">'+monthLabel(m)+'</option>';}).join('');$('#ar-month').value=F.ym;draw();};
+      if(hit){show(hit.data);$('#ar-summary').textContent+=' · กำลังตรวจข้อมูลใหม่';}
+      try {const result=await (API.read||API.call)('approvedArchiveList',query);if(!active()||seq!==sequence)return;fresh=true;show(result);}
+      catch(e){if(active()&&seq===sequence){data=null;$('#ar-summary').textContent='';$('#ar-list').innerHTML=App.errorBox(e);}}
     }
     function lock(on) {working=on;['#ar-month','#ar-dept','#ar-status','#ar-refresh','#ar-part'].forEach(q=>$(q).disabled=on);if(data)draw();}
     $('#ar-month').onchange=function(){F.ym=this.value;load();};$('#ar-dept').onchange=function(){F.dept=this.value;load();};$('#ar-status').onchange=function(){F.status=this.value;draw();};$('#ar-refresh').onclick=load;

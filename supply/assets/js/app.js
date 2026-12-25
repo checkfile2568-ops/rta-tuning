@@ -177,6 +177,7 @@ const App = (function () {
     finally { done(); }
     if (seq !== renderSeq || !el.isConnected) return;
     Smooth.metrics(el);
+    if (Smooth.warmMenus) Smooth.warmMenus(route);
     if (v.cart && typeof Req !== 'undefined') Req.renderCart();
     U.refreshGreeting(ROOT());
     U.fitNames(ROOT());
@@ -193,22 +194,26 @@ const App = (function () {
     const revision = API.readRevision ? API.readRevision() : 0;
     const current = function () { return el.isConnected && (!opt.active || opt.active()) && context === (API.readContext ? API.readContext() : API.token()); };
     const active = function () { return current() && revision === (API.readRevision ? API.readRevision() : 0); };
-    const cached = API.peek && API.peek(action, data);
+    const cached = opt.peek ? opt.peek() : API.peek && API.peek(action, data);
+    const before = cached && opt.keep ? JSON.stringify(cached.data) : '';
     let note;
     if (cached && active()) {
       el.querySelectorAll('.read-status').forEach(function (n) { n.remove(); });
       draw(cached.data, false);
       note = document.createElement('p'); note.className = 'small muted read-status'; note.setAttribute('role', 'status');
       note.textContent = 'แสดงข้อมูลล่าสุดที่มี · กำลังตรวจข้อมูลใหม่'; el.prepend(note);
+      if (Smooth.metrics && el === $('#view')) Smooth.metrics(el);
     }
     try {
-      const result = await (API.read ? API.read(action, data) : API.call(action, data));
+      const result = await (opt.read ? opt.read() : API.read ? API.read(action, data) : API.call(action, data));
       if (!active()) {
         if (note) note.remove();
         if (current()) return readView(el, action, data, draw, opt);
         return;
       }
       if (note) note.remove();
+      // ข้อมูลใหม่ตรงกับที่แสดงอยู่ → ไม่วาดซ้ำ (หน้าจอไม่กระพริบ กราฟไม่เริ่มใหม่)
+      if (before && before === JSON.stringify(result)) { if (typeof opt.keep === 'function') opt.keep(result); return result; }
       draw(result, true);
       return result;
     } catch (e) {
@@ -216,12 +221,59 @@ const App = (function () {
       if (/^(SESSION_|FORBIDDEN|PIN_CHANGE)/.test(e.code || '')) { if (note) note.remove(); throw e; }
       if (!active()) { if (note) note.remove(); return readView(el, action, data, draw, opt); }
       if (cached && !/^(SESSION_|FORBIDDEN|PIN_CHANGE)/.test(e.code || '')) {
+        note.classList.add('failed');
         note.textContent = 'ตรวจข้อมูลใหม่ไม่สำเร็จ · ข้อมูลที่แสดงอาจยังไม่เป็นปัจจุบัน';
         if (opt.failed) opt.failed(e);
         return;
       }
       throw e;
     }
+  }
+
+  /** ระหว่างตรวจข้อมูลใหม่: ล็อกปุ่ม/ช่องที่ใช้บันทึก (guard) ไม่ให้ทำรายการจากข้อมูลที่จำไว้ คืนค่าเป็นฟังก์ชันปลดล็อก */
+  function holdView(el, guard, message) {
+    if (!guard) return function () {};
+    const held = new Set();
+    const lock = function () {
+      el.querySelectorAll(guard).forEach(function (n) {
+        if (n.matches('button,input,select,textarea') && !n.disabled) { n.disabled = true; held.add(n); }
+      });
+    };
+    const stop = function (e) {
+      if (!e.target.closest || !e.target.closest(guard)) return;
+      e.preventDefault(); e.stopImmediatePropagation(); U.toast(message(), 'info');
+    };
+    const observer = window.MutationObserver ? new MutationObserver(lock) : null;
+    lock();
+    el.addEventListener('click', stop, true);
+    if (observer) observer.observe(el, { childList: true, subtree: true });
+    return function () {
+      if (observer) observer.disconnect();
+      el.removeEventListener('click', stop, true);
+      held.forEach(function (n) { n.disabled = false; }); held.clear();
+    };
+  }
+  /** เมนูที่ใช้หลายคำสั่งหรือมีปุ่มบันทึก: แสดงข้อมูลที่โหลดเตรียมไว้ทันที แล้วปลดล็อกปุ่มเมื่อตรวจกับเซิร์ฟเวอร์เสร็จ
+   *  reads = [[action, data], ...] · draw(values) · options.guard = ตัวเลือก CSS ของสิ่งที่ต้องรอข้อมูลล่าสุด */
+  async function readPage(el, reads, draw, options) {
+    const opt = options || {};
+    let release = function () {}, failed = false;
+    const message = function () { return failed ? 'ตรวจข้อมูลล่าสุดไม่สำเร็จ กรุณากดลองใหม่ก่อนทำรายการ' : 'กำลังตรวจข้อมูลล่าสุด กรุณารอสักครู่'; };
+    const peek = opt.peek || function () {
+      const hits = API.peek ? reads.map(function (r) { return API.peek(r[0], r[1]); }) : [null];
+      return hits.every(Boolean) ? { data: hits.map(function (h) { return h.data; }) } : null;
+    };
+    const read = opt.read || function () { return Promise.all(reads.map(function (r) { return (API.read || API.call)(r[0], r[1]); })); };
+    try {
+      return await readView(el, '', null, function (values, fresh) {
+        release(); draw(values);
+        release = fresh ? function () {} : holdView(el, opt.guard, message);
+      }, { peek: peek, read: read, keep: function () { release(); }, failed: function () {
+        failed = true;
+        const note = el.querySelector('.read-status');
+        if (note) { note.insertAdjacentHTML('beforeend', ' <button class="btn sm" type="button">ลองใหม่</button>'); note.querySelector('button').onclick = function () { render(); }; }
+      } });
+    } catch (e) { release(); throw e; }
   }
 
   /** Patch changed cards, keeping drafts and focus in untouched request rows. */
@@ -460,7 +512,7 @@ const App = (function () {
 
   return {
     S: S, ROLE_TH: ROLE_TH, view: function (k, v) { views[k] = v; }, render: render, boot: boot, afterLogin: afterLogin,
-    refreshMe: refreshMe, loadCatalog: loadCatalog, logout: logout, reload: reload, refreshCatalog: refreshCatalog, saveCart: saveCart, errorBox: errorBox, readView: readView, patchList: patchList,
+    refreshMe: refreshMe, loadCatalog: loadCatalog, logout: logout, reload: reload, refreshCatalog: refreshCatalog, saveCart: saveCart, errorBox: errorBox, readView: readView, readPage: readPage, patchList: patchList,
     go: function (h) { if (location.hash === h) render(); else location.hash = h; }
   };
 })();

@@ -19,7 +19,11 @@ const API = (function () {
   const writing = {};
   // Display snapshots only. Writes and authorization always use fresh server responses.
   const viewReads = new Map(), readFlights = new Map();
-  const displayActions = /^(queue|issuedList|myRequests|dashboard|receipts|reorderList)$/;
+  const displayActions = /^(queue|issuedList|myRequests|dashboard|receipts|reorderList|accounts|masters|getConfig|listBackups|monthlyList|monthlyGet|approvedArchiveList)$/;
+  // 1.23.0 คิวและคำขอเก็บ 2 นาทีเท่าเดิม · เมนูที่อ่านเพื่อแสดงผลเก็บ 10 นาที (ทุกครั้งที่เปิดยังตรวจกับเซิร์ฟเวอร์ใหม่เสมอ)
+  const shortReads = /^(queue|issuedList|myRequests)$/;
+  // คำสั่งที่เปลี่ยนข้อมูลแต่ไม่ได้ส่งผ่าน write: สำเร็จแล้วต้องทิ้งข้อมูลที่จำไว้เช่นกัน
+  const changeActions = /^(accountCreate|accountResetPin|unlockAccount|backupNow|approvedArchivePrepare|repairOp)$/;
   let viewRevision = 0;
   function readContext() {
     const user = typeof App !== 'undefined' && App.S.user;
@@ -29,7 +33,13 @@ const API = (function () {
   function clearReads() { viewRevision++; viewReads.clear(); readFlights.clear(); }
   function peek(action, data) {
     const entry = viewReads.get(readKey(action, data));
-    return entry && Date.now() - entry.at < 120000 ? { data: JSON.parse(JSON.stringify(entry.data)), at: entry.at } : null;
+    return entry && Date.now() - entry.at < (shortReads.test(action) ? 120000 : 600000) ? { data: JSON.parse(JSON.stringify(entry.data)), at: entry.at } : null;
+  }
+  /** เก็บผลที่โหลดเตรียมไว้ตอนล็อกอิน (ก่อนรู้ตัวผู้ใช้) ให้หน้าแรกใช้ซ้ำได้ */
+  function remember(action, data, value) {
+    if (!displayActions.test(action) || value === undefined) return;
+    if (viewReads.size >= 30) viewReads.delete(viewReads.keys().next().value);
+    viewReads.set(readKey(action, data), { data: JSON.parse(JSON.stringify(value)), at: Date.now() });
   }
   function read(action, data) {
     if (!displayActions.test(action)) return call(action, data);
@@ -122,17 +132,16 @@ const API = (function () {
       if (err.code === 'FORBIDDEN') clearReads();
       throw err;
     }
-    if (opt.write) clearReads();
+    if (opt.write || changeActions.test(action)) clearReads();
     else if (displayKey && j.data !== undefined && displayRevision === viewRevision && displayKey === readKey(action, data)) {
-      if (viewReads.size >= 30) viewReads.delete(viewReads.keys().next().value);
-      viewReads.set(displayKey, { data: JSON.parse(JSON.stringify(j.data)), at: Date.now() });
+      remember(action, data, j.data);
     }
     return j.data;
   }
 
   return {
     call: call,
-    read: read, peek: peek, clearReads: clearReads, readContext: readContext,
+    read: read, peek: peek, remember: remember, clearReads: clearReads, readContext: readContext,
     readRevision: function () { return viewRevision; },
     scope: function () { return training; },
     epoch: function () { return realEpoch; },

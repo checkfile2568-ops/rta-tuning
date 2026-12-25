@@ -119,25 +119,33 @@ App.view('home', {
     };
     let mine = [];
     const latest = el.querySelector('#latest');
-    try { mine = await Smooth.homeRead('myRequests', { limit: 5 }); } catch (e) { if (el.isConnected) latest.innerHTML = App.errorBox(e); return; }
+    let fresh = false;
+    const verified = function () { if (!fresh) U.toast('กำลังตรวจข้อมูลล่าสุด กรุณารอสักครู่', 'info'); return fresh; };
+    const draw = function () {
     if (!el.isConnected || !el.contains(latest)) return;
     const active = mine.filter(function (r) { return ['PENDING_APPROVAL', 'PENDING_PREP', 'READY', 'RETURNED'].indexOf(r.status) >= 0; });
-    if (active.length && U.$('#active')) U.$('#active').innerHTML = active.map(function (r) {
+    if (U.$('#active')) U.$('#active').innerHTML = active.map(function (r) {
       return '<div class="card flow-card"><div class="row"><h3 style="margin:0">สถานะคำขอ ' + U.esc(r.req_no) + '</h3><span class="spacer"></span><a class="small" href="#/my">รายละเอียด</a></div>' +
         (r.status === 'RETURNED' ? My.returnedBox(r) : My.timeline(r) + (r.status !== 'READY' ? Track.permitHtml() : '')) + '</div>';
     }).join('');
-    const ab = U.$('#active');
-    if (ab) ab.addEventListener('click', function (e) {
-      const b = e.target.closest('[data-fix]');
-      if (b) My.fix(mine.find(function (x) { return x.req_id === b.dataset.fix; }));
-    });
     U.$('#latest').innerHTML = mine.length ? mine.slice(0, 3).map(function (r) {
       return '<div class="row" style="padding:10px 0;border-bottom:1px solid var(--line-2)"><div><b>' + U.esc(r.req_no) + '</b>' + RW.urgentBadge(r) + ' <span class="muted small">' + U.thShort(r.created_at) + ' · ' + r.items.length + ' รายการ</span></div><span class="spacer"></span>' + stBadge(r.status) + '</div>';
     }).join('') + '<p><a href="#/my">ดูคำขอทั้งหมด</a></p>' : '<p class="muted">ยังไม่มีคำขอ</p>';
     U.$('#again').onclick = function () {
+      if (!verified()) return;
       const last = mine.find(function (r) { return r.status === 'ISSUED'; }) || mine.find(function (r) { return r.status !== 'RETURNED'; });
       if (last) My.reorder(last); else U.toast('ยังไม่มีใบเบิกเดิม', 'warn');
     };
+    };
+    const ab = el.querySelector('#active');
+    if (ab) ab.addEventListener('click', function (e) {
+      const b = e.target.closest('[data-fix]');
+      if (b && verified()) My.fix(mine.find(function (x) { return x.req_id === b.dataset.fix; }));
+    });
+    try {
+      await App.readView(el, 'myRequests', { limit: 5 }, function (result, current) { mine = result; fresh = current; draw(); },
+        { keep: function (result) { mine = result; fresh = true; }, read: function () { return Smooth.homeRead('myRequests', { limit: 5 }); } });
+    } catch (e) { if (el.isConnected) latest.innerHTML = App.errorBox(e); }
   }
 });
 

@@ -983,4 +983,7 @@ span.nw, small.nw, .mhead b .nw, .brand .nw, .nav a .nw { display: inline !impor
 .route-progress > i { position: absolute; top: 0; left: 0; display: block; height: 2px; width: 32%; background: linear-gradient(90deg, transparent, #c8a45a, #f4df9e, transparent); transform: translateX(-110%); animation: quiet-route-progress 1.4s ease-in-out infinite; }
 @keyframes quiet-route-progress { to { transform: translateX(420%); } }
 @media (prefers-reduced-motion: reduce) { .nav a, .bnav a { transition: none; }.route-progress > i { animation: none; transform: none; width: 100%; opacity: .6; background: var(--gold); } }
+/* 1.23.0 ข้อความตรวจข้อมูลใหม่อยู่ในช่องว่างบนสุด ไม่ดันเนื้อหาลงแล้วเด้งกลับ */
+.read-status:not(.failed) { height: 18px; margin: -20px 0 2px; line-height: 18px; font-size: .8rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; pointer-events: none; }
+@media print { .read-status { display: none !important; } }
 @media print { .route-progress { display: none !important; } }

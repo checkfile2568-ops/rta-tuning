@@ -96,7 +96,13 @@ const Monthly = (function () {
     if (showVal) { const t = ['', '', 'รวมทั้งสิ้น', '']; COLS.forEach(function (c) { t.push(''); t.push(Math.round(sum(rep.items, c[0] + '_value') * 100) / 100); }); rows.push(t); }
     return U.exportXlsx('รายงานวัสดุคงเหลือ ' + rep.label + (rep.status === 'CONFIRMED' ? '' : ' (ร่าง)'), [{ name: rep.label, head: head, rows: rows, widths: [16, 10, 36, 8] }]);
   }
-  return { badge: badge, tableHtml: tableHtml, sheetHtml: sheetHtml, exportXlsx: exportXlsx, signer: signer };
+  /** เดือนที่เปิดให้ก่อน: เดือนที่เลือกไว้ หรือเดือนล่าสุดที่ยังไม่ยืนยัน */
+  function pick(list, ym) {
+    if (ym && list.months.some(function (m) { return m.ym === ym; })) return ym;
+    const pend = list.months.find(function (m) { return m.status !== 'CONFIRMED'; });
+    return (pend || list.months[0] || {}).ym;
+  }
+  return { pick: pick, badge: badge, tableHtml: tableHtml, sheetHtml: sheetHtml, exportXlsx: exportXlsx, signer: signer };
 })();
 
 App.view('monthly', {
@@ -107,24 +113,45 @@ App.view('monthly', {
     const F = S.forms.monthly = S.forms.monthly || {};
     el.innerHTML = '<div class="page-h"><h1>รายงานวัสดุคงเหลือประจำเดือน</h1><p>ยอดยกมา รับ จ่าย ปรับยอด และคงเหลือ จากบัญชีรับ-จ่ายวัสดุ · จัดทำได้เมื่อสิ้นเดือน · ยืนยันแล้วตัวเลขถูกล็อก</p></div>' +
       '<div id="mr-months" class="mr-months"><div class="skel"></div></div><div id="mr-one"></div>';
-    let list;
-    try { list = await API.call('monthlyList'); } catch (e) { U.$('#mr-months').innerHTML = App.errorBox(e); return; }
-    if (F.showVal === undefined) F.showVal = list.show_value;
     if (params && params[0]) F.ym = decodeURIComponent(params[0]);
-    if (!F.ym || !list.months.some(function (m) { return m.ym === F.ym; })) {
-      const pend = list.months.find(function (m) { return m.status !== 'CONFIRMED'; });
-      F.ym = (pend || list.months[0] || {}).ym;
-    }
+    // 1.23.0 แสดงรายการเดือนและรายงานที่โหลดเตรียมไว้ทันที · ปุ่มจัดทำ/ยืนยัน/พิมพ์/Excel ใช้ได้เมื่อตรวจข้อมูลล่าสุดแล้ว
+    const drawMonths = function (list) {
+    if (F.showVal === undefined) F.showVal = list.show_value;
+    F.ym = Monthly.pick(list, F.ym);
     U.$('#mr-months').innerHTML = list.months.length ? list.months.slice(0, 12).map(function (m) {
       return '<button class="mr-m' + (m.ym === F.ym ? ' on' : '') + '" data-ym="' + U.esc(m.ym) + '"><b>' + U.esc(m.label) + '</b>' +
         Monthly.badge(m.status, m.status === 'CONFIRMED' && m.confirmed_at ? ' ' + U.thShort(m.confirmed_at) : '') + '</button>';
     }).join('') : '<div class="empty"><p>ยังไม่มีเดือนที่สิ้นสุดให้จัดทำรายงาน — เริ่มจัดทำได้เมื่อมีรายการรับ-จ่ายครบหนึ่งเดือน</p></div>';
     U.$('#mr-months').onclick = function (e) { const b = e.target.closest('[data-ym]'); if (b) { F.ym = b.dataset.ym; App.render(); } };
-    if (!F.ym) return;
+    };
     const box = U.$('#mr-one');
-    box.innerHTML = '<div class="card"><div class="skel"></div><div class="skel"></div></div>';
-    let rep;
-    try { rep = await API.call('monthlyGet', { ym: F.ym }); } catch (e) { box.innerHTML = App.errorBox(e); return; }
+    const read = API.read || API.call;
+    const peek = function () {
+      const months = API.peek && API.peek('monthlyList');
+      if (!months) return null;
+      const ym = Monthly.pick(months.data, F.ym), one = ym && API.peek('monthlyGet', { ym: ym });
+      return one ? { data: [months.data, one.data] } : null;
+    };
+    const known = API.peek && API.peek('monthlyList');
+    if (known) drawMonths(known.data);
+    if (known && F.ym && !peek()) box.innerHTML = '<div class="card"><div class="skel"></div><div class="skel"></div></div>';
+    let target = '#mr-months';
+    const load = async function () {
+      const guess = known && F.ym;
+      const ahead = guess ? read('monthlyGet', { ym: guess }) : null;
+      if (ahead) ahead.catch(function () { /**/ });
+      target = '#mr-months';
+      const list = await read('monthlyList');
+      if (!el.isConnected) return [list, null];
+      target = '#mr-one';
+      if (!known) {
+        drawMonths(list);
+        if (F.ym) box.innerHTML = '<div class="card"><div class="skel"></div><div class="skel"></div></div>';
+      }
+      const ym = Monthly.pick(list, F.ym);
+      return [list, !ym ? null : ahead && ym === guess ? await ahead : await read('monthlyGet', { ym: ym })];
+    };
+    const drawReport = function (list, rep) {
     const modeTxt = list.mode === 'AUTO' ? 'โหมดอัตโนมัติ: ระบบจัดทำร่างให้ทุกวันที่ 1' : 'โหมดเจ้าหน้าที่พัสดุจัดทำ';
     if (rep.status === 'NONE') {
       box.innerHTML = '<div class="card"><h3 style="margin:0">' + U.esc(rep.label) + ' ' + Monthly.badge('NONE') + '</h3><p class="muted small">' + U.esc(modeTxt) + '</p>' +
@@ -207,5 +234,10 @@ App.view('monthly', {
       try { const r = await API.call('monthlyGenerate', { ym: F.ym }, { write: true, timeout: 120000 }); U.toast('จัดทำร่างรายงาน ' + r.label + ' แล้ว (' + r.items + ' รายการ)', 'ok'); App.refreshMe(); App.render(); }
       catch (er) { gen.classList.remove('busy'); U.toast(er.message, 'err', 7000); }
     };
+    };
+    try {
+      await App.readPage(el, null, function ([list, rep]) { drawMonths(list); if (rep) drawReport(list, rep); },
+        { peek: peek, read: load, guard: '#mr-gen,#mr-ok,#mr-re,#mr-xl,#mr-pr' });
+    } catch (e) { if (el.isConnected) el.querySelector(target).innerHTML = App.errorBox(e); }
   }
 });

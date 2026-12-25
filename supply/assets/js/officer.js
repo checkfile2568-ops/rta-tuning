@@ -70,12 +70,14 @@ const Officer = (function () {
     if (nt) nt.onclick = function () { Notification.requestPermission().then(function () { nt.parentNode.remove(); }); };
     const previewBox = el.querySelector('#q5');
     try {
-      const q = (await Smooth.homeRead('queue')).filter(function (r) { return r.status !== 'PENDING_APPROVAL'; }).slice(0, 5);
+      await App.readView(el, 'queue', {}, function (rows) {
+      const q = rows.filter(function (r) { return r.status !== 'PENDING_APPROVAL'; }).slice(0, 5);
       if (!el.isConnected || !el.contains(previewBox)) return;
       previewBox.innerHTML = q.length ? q.map(function (r) {
         return '<div class="row" style="padding:10px 0;border-bottom:1px solid var(--line-2)"><div><b>' + U.esc(r.req_no) + '</b>' + RW.urgentBadge(r) + ' <span class="muted small">' + U.esc(r.requester_name) + ' · ' + U.esc(r.dept_name) +
           ' · ' + r.items.length + ' รายการ · ' + (r.age_days || 0) + ' วันทำการ</span></div><span class="spacer"></span>' + stBadge(r.status) + '</div>';
       }).join('') : '<p class="muted">ไม่มีคิวค้าง</p>';
+      }, { keep: true, read: function () { return Smooth.homeRead('queue'); } });
     } catch (e) { if (el.isConnected && el.contains(previewBox)) previewBox.innerHTML = App.errorBox(e); }
   }
   let todayChart = null;
@@ -489,11 +491,17 @@ App.view('receive', {
     await Officer.needCatalog();
     if (!S.cfg.cost_method) { el.innerHTML = '<h1>รับเข้า</h1><div class="notice warn"><div><b>ยังไม่ได้เลือกวิธีคิดมูลค่าวัสดุ</b>ผู้ดูแลระบบต้องตั้งค่าก่อน</div></div>'; return; }
     const F = S.forms.receive = S.forms.receive || { sup: '', date: U.ymd(), inv: '', note: '', lines: [] };
-    let masters = { suppliers: [] };
-    try { masters = await API.call('masters'); } catch (e) { /**/ }
-    if (!el.isConnected) return;
-    const sups = (masters.suppliers || []).filter(function (s) { return s.active; });
     const recovery = pendingStockWrite('receive');
+    let sups = [];
+    const setSups = function (m) { sups = (m.suppliers || []).filter(function (s) { return s.active; }); };
+    const supOptions = function () { return sups.map(function (s) { return '<option value="' + U.esc(s.name) + '">'; }).join(''); };
+    // 1.23.0 โหลดร้านค้ากับรายการรับเข้าล่าสุดพร้อมกัน · มีรายชื่อร้านที่จำไว้แล้วเปิดฟอร์มได้ทันที ปุ่มบันทึกรอรายชื่อล่าสุดเสมอ
+    const read = API.read || API.call, known = !recovery && API.peek && API.peek('masters');
+    let early = read('receipts', { limit: 10 });
+    early.catch(function () { /**/ });
+    const ready = read('masters').then(function (m) { setSups(m); if (el.isConnected && $('#sl')) $('#sl').innerHTML = supOptions(); }).catch(function () { /**/ });
+    if (known) setSups(known.data); else await ready;
+    if (!el.isConnected) return;
     if (recovery) {
       const p = recovery.data, supplier = sups.find(function (s) { return s.sup_id === p.sup_id; });
       F.sup = supplier ? supplier.name : p.sup_name || ''; F.date = p.rcv_date; F.inv = p.invoice_no; F.note = p.note;
@@ -504,7 +512,7 @@ App.view('receive', {
     const minDate = (openM[0] || U.ymd().slice(0, 7)) + '-01';
     el.innerHTML = '<div class="page-h"><h1>รับเข้าวัสดุ</h1><p>ไม่มีใบสั่งซื้อ · ราคาล่าสุดเติมให้ ตรวจราคาจริงก่อนบันทึก · ระบบแปลงหน่วยซื้อเป็นหน่วยหลักให้</p></div>' +
       '<div class="notice warn" id="stock-write-status" role="status" hidden></div><div class="card"><div class="grid3"><label class="field"><span>ผู้จำหน่าย</span><input class="input" id="sup" list="sl" value="' + U.esc(F.sup) + '" placeholder="พิมพ์บางส่วนของชื่อร้าน"><datalist id="sl">' +
-      sups.map(function (s) { return '<option value="' + U.esc(s.name) + '">'; }).join('') + '</datalist><small>ไม่พบในรายการ = เพิ่มร้านใหม่ให้อัตโนมัติ</small></label>' +
+      supOptions() + '</datalist><small>ไม่พบในรายการ = เพิ่มร้านใหม่ให้อัตโนมัติ</small></label>' +
       '<label class="field"><span>วันที่รับ</span><input class="input" type="date" id="dt" min="' + minDate + '" max="' + U.ymd() + '" value="' + U.esc(F.date) + '"><small id="dth"></small></label>' +
       '<label class="field"><span>เลขใบส่งของ/ใบกำกับ</span><input class="input" id="inv" value="' + U.esc(F.inv) + '"></label></div>' +
       '<label class="field"><span>เพิ่มทีละรายการ</span><input class="input" id="pick" list="ml" placeholder="พิมพ์ชื่อหรือรหัสวัสดุ แล้วเลือก"><datalist id="ml">' +
@@ -583,6 +591,7 @@ App.view('receive', {
       const retry = pendingStockWrite('receive');
       if (!(await U.confirm(retry ? 'ตรวจสอบผลรายการเดิม' : 'ยืนยันบันทึกรับเข้า', '<ul>' + sum + '</ul>รวม ' + $('#tot').textContent + ' บาท' + (retry ? ' · ส่งรายการเดิมด้วยรหัสเดิม หากบันทึกแล้วระบบจะคืนเลขเอกสารเดิม' : ''), retry ? 'ตรวจสอบรายการเดิม' : 'บันทึกรับเข้า'))) { saving = false; return; }
       const btn = this; btn.classList.add('busy'); btn.disabled = true;
+      await ready;
       const sup = sups.find(function (s) { return s.name === F.sup.trim(); });
       try {
         const operation = API.write('receive', retry ? retry.data : { sup_id: sup ? sup.sup_id : '', sup_name: sup ? '' : F.sup.trim(), rcv_date: F.date, invoice_no: F.inv, note: F.note,
@@ -610,7 +619,7 @@ App.view('receive', {
       $('#recent').innerHTML = rc.length ? '<div class="tablewrap"><table class="t"><thead><tr><th>เลขที่</th><th>วันที่</th><th>ผู้จำหน่าย</th><th>ใบส่งของ</th><th>รายการ</th><th class="num">รวม (บาท)</th></tr></thead><tbody>' +
         rc.map(function (r) { return '<tr><td>' + U.esc(r.rcv_no) + '</td><td>' + U.thShort(r.rcv_date + 'T00:00:00') + '</td><td>' + U.esc(r.sup_name || '-') + '</td><td>' + U.esc(r.invoice_no) + '</td><td>' +
           r.items.map(function (i) { return U.esc(i.name) + ' ' + U.n(i.qty) + ' ' + U.esc(i.unit); }).join('<br>') + '</td><td class="num">' + U.money(r.total) + '</td></tr>'; }).join('') + '</tbody></table></div>' : '<p class="muted">ยังไม่มีการรับเข้า</p>';
-      });
+      }, { keep: true, read: function () { const first = early; early = null; return first || read('receipts', { limit: 10 }); } });
     } catch (e) { if (el.isConnected) $('#recent').innerHTML = App.errorBox(e); }
     }
     await refreshRecent();
@@ -697,7 +706,7 @@ App.view('reorder', {
   render: async function (el) {
     el.innerHTML = '<div class="page-h row"><div><h1>วัสดุถึงจุดสั่งซื้อ</h1><p>พร้อมเบิก ≤ จุดสั่งซื้อ · จำนวนแนะนำคิดจากอัตราเบิกเฉลี่ย 90 วัน (หน่วยหลัก)</p></div><span class="spacer"></span><button class="btn" id="xl">' + ICON('download') + 'Excel</button></div>' +
       '<div class="notice info"><div>การสร้างใบสั่งซื้อจากรายการนี้อยู่ในเฟส 2 — ตอนนี้ใช้รายการนี้ประกอบการจัดซื้อ แล้วบันทึก "รับเข้า" เมื่อของมาถึง</div></div><div id="t"><div class="skel"></div></div>';
-    const rows = await API.call('reorderList');
+    await App.readPage(el, [['reorderList']], function ([rows]) {
     U.$('#t').innerHTML = rows.length ? '<div class="tablewrap"><table class="t"><thead><tr><th>รหัส</th><th>วัสดุ</th><th class="num">คงเหลือ</th><th class="num">จอง</th><th class="num">พร้อมเบิก</th><th class="num">จุดสั่งซื้อ</th><th class="num">พอใช้ (วัน)</th><th class="num">แนะนำสั่ง</th><th class="num">ราคาล่าสุด</th></tr></thead><tbody>' +
       rows.map(function (r) { return '<tr><td>' + U.esc(r.code) + '</td><td>' + U.esc(r.name) + '</td><td class="num">' + U.n(r.balance) + '</td><td class="num">' + U.n(r.reserved) + '</td><td class="num"><b>' + U.n(r.available) + '</b></td><td class="num">' + U.n(r.reorder_point) + '</td>' +
         '<td class="num">' + (r.days_cover === null ? '—' : U.n(r.days_cover)) + '</td><td class="num"><b>' + U.n(r.suggest) + '</b> ' + U.esc(r.unit_name) + '</td><td class="num">' + U.money(r.last_cost) + '</td></tr>'; }).join('') + '</tbody></table></div>'
@@ -706,6 +715,7 @@ App.view('reorder', {
       U.exportXlsx('วัสดุถึงจุดสั่งซื้อ ' + U.ymd(), [{ name: 'ถึงจุดสั่งซื้อ', head: ['รหัส', 'วัสดุ', 'หน่วย', 'คงเหลือ', 'จอง', 'พร้อมเบิก', 'จุดสั่งซื้อ', 'พอใช้ (วัน)', 'แนะนำสั่ง', 'ราคาล่าสุด'],
         rows: rows.map(function (r) { return [r.code, r.name, r.unit_name, r.balance, r.reserved, r.available, r.reorder_point, r.days_cover === null ? '' : r.days_cover, r.suggest, r.last_cost]; }) }]);
     };
+    }, { guard: '#xl' });
   }
 });
 
@@ -713,7 +723,7 @@ App.view('reorder', {
 App.view('suppliers', {
   title: 'ผู้จำหน่าย', roles: OA,
   render: async function (el) {
-    const ms = await API.call('masters');
+    await App.readPage(el, [['masters']], function ([ms]) {
     const rows = ms.suppliers || [];
     const ro = !Officer.isOfficer();
     el.innerHTML = '<div class="page-h row"><div><h1>ผู้จำหน่าย</h1><p>ร้านที่ปิดใช้งานยังเก็บประวัติไว้</p></div><span class="spacer"></span>' + (ro ? '' : '<button class="btn primary" id="add">' + ICON('plus') + 'เพิ่มร้าน</button>') + '</div>' +
@@ -732,6 +742,7 @@ App.view('suppliers', {
     };
     const add = U.$('#add'); if (add) add.onclick = function () { edit(null); };
     U.$('#tb').onclick = function (e) { const tr = e.target.closest('tr[data-id]'); if (tr) edit(rows.find(function (s) { return s.sup_id === tr.dataset.id; })); };
+    }, { guard: '#add,#tb tr' });
   }
 });
 
