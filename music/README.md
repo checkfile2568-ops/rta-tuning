@@ -116,3 +116,11 @@ The welcome screen is shown in every browser with, in order: **เข้าร�
 - **เพลงที่คล้ายกัน:** `#songSuggest` under the seek bar shows ~3 small cards at a time, swipe sideways (‹ › buttons on mouse devices), tap = play. YouTube removed related-video search from the Data API in Aug 2023, so `song-suggest.js` combines (a) library songs with the same artist/channel/category (instant, no quota) and (b) one shared-gateway search for the playing song's artist (or cleaned title), dropping other uploads of the same song.
 - **Quota guards:** online lookup only after 10 s of real playback, 24 h cache per query (`music-suggest-cache-v1`), at most 40 lookups per device per day (`music-suggest-budget-v1`); otherwise library suggestions only. Constants at the top of `song-suggest.js`.
 - Hooks for add-ons: `window.MusicLibraryView` (`songs()`, `current()`, `play(id, meta)`) and events `music-song-start`, `music-profile-changed`. Car page unchanged.
+
+## Sign-out frees the device slot + 6-hour idle sign-out (2026-12-25)
+
+- **ออกจากระบบ** (header ⋯ menu) now ends the session *and* releases this browser's slot (`DELETE /api/device`), so another device can sign in right away. The next login on this browser registers it again.
+- **Idle limit:** no taps/keys and no music playing for 6 hours → automatic sign-out + slot release (checked every minute and whenever the page becomes visible again). Last activity is kept in `music-last-active-v1`.
+- **Closed without signing out:** when a browser that signed in to the library (`music-library-device-v1`) is reopened more than 6 hours later, its old slot is released quietly on load. Car-only browsers are never touched.
+- Limitation: a browser that is never opened again keeps its slot until it is released from the server side — the search/auth gateway source is not in this repository. `IDLE_LIMIT_MS` in `accounts-client.js`.
+- `playlist-newyear-thai-intl-20261225.json`: 23 verified YouTube mixes with Playlists **เปิดปีใหม่** (15) and **ไทยสากล** (8); import via ⇩ ข้อมูล → นำเข้า JSON (merges, nothing is deleted).

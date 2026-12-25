@@ -13,7 +13,7 @@ function ui(){
  $('pinHeading').textContent=creating?'สร้างรหัสคลังใหม่':'เข้าสู่คลังเพลงส่วนตัว';
  $('pinDescription').textContent=creating?'รหัสใหม่เริ่มด้วยคลังว่าง แยกจากรหัสอื่น':'ใช้รหัส 6 หลักของคุณ เพื่อเปิดเฉพาะเพลงและ Playlist ของรหัสนี้';
  $('pinConfirmWrap').hidden=!creating;submit.textContent=creating?'สร้างรหัสและเข้าคลัง':'เข้าสู่คลังเพลง';modeButton.hidden=false;modeButton.textContent=creating?'มีรหัสแล้ว · เข้าสู่ระบบ':'สร้างรหัสใหม่ · เริ่มคลังว่าง';
- $('pinPrivacyNote').textContent='สิทธิ์ใช้งานทั่วไปจำกัด 10 เครื่อง · คลังเพลงส่วนตัวแยกตามรหัส'+(legacyRecord&&!legacyOwner()?' · มีคลังเดิมบนเครื่องนี้ ให้กรอก PIN เดิมเพื่อย้ายเพลง':'');
+ $('pinPrivacyNote').textContent='สิทธิ์ใช้งานทั่วไปจำกัด 10 เครื่อง · ออกจากระบบหรือไม่ใช้งานเกิน 6 ชั่วโมง ระบบคืนสิทธิ์เครื่องให้อัตโนมัติ · คลังเพลงส่วนตัวแยกตามรหัส'+(legacyRecord&&!legacyOwner()?' · มีคลังเดิมบนเครื่องนี้ ให้กรอก PIN เดิมเพื่อย้ายเพลง':'');
 }
 function setLocked(){clearTimeout(timer);lastAutoRefresh=0;creating=false;session=null;revision=0;dirty=0;saved=0;conflict=false;app.clear();code.value='';confirm.value='';code.type='password';reveal.setAttribute('aria-pressed','false');reveal.setAttribute('aria-label','แสดง PIN');reveal.title='แสดง PIN';screen.hidden=false;document.documentElement.classList.add('pin-locked');window.MusicEntry?.lock();$('outBtn').hidden=true;$('profileReload').hidden=true;$('profileRelease').hidden=true;$('legacyRecover').hidden=true;status('กรุณาเข้าสู่ระบบด้วยรหัสส่วนตัว');ui()}
 async function deriveLegacy(pin,salt,usage='bits'){
@@ -98,7 +98,7 @@ submit.onclick=async()=>{
   let migrated=false;
   if(legacy&&revision===0&&!library.data.songs.length&&!library.data.playlists.length)migrated=await migrateLegacy(pin,readLegacy());
   if(migrated){const fresh=await device.request('/api/library',{token:session.token});revision=fresh.revision;app.load(fresh.data)}else app.load(library.data);
-  dirty=0;saved=0;conflict=false;lastAutoRefresh=Date.now();code.value='';confirm.value='';screen.hidden=true;document.documentElement.classList.remove('pin-locked');window.MusicEntry?.unlock();$('outBtn').hidden=false;$('outBtn').textContent='ออก / เปลี่ยนรหัส';$('profileReload').hidden=false;$('profileRelease').hidden=false;message.textContent='';status((migrated?'ย้ายเพลงเดิมแล้ว · ':'')+'คลังส่วนตัว · '+quotaLabel());showRecover();
+  dirty=0;saved=0;conflict=false;lastAutoRefresh=Date.now();code.value='';confirm.value='';screen.hidden=true;document.documentElement.classList.remove('pin-locked');window.MusicEntry?.unlock();$('outBtn').hidden=false;$('outBtn').textContent='ออกจากระบบ';$('profileReload').hidden=false;$('profileRelease').hidden=false;message.textContent='';status((migrated?'ย้ายเพลงเดิมแล้ว · ':'')+'คลังส่วนตัว · '+quotaLabel());showRecover();markActive(true);try{localStorage.setItem(LIB_DEVICE_KEY,'1')}catch{}
  }catch(e){session=null;app.clear();message.textContent=e.message||'เข้าสู่ระบบไม่สำเร็จ';code.value='';confirm.value=''}finally{submit.disabled=false}
 };
 modeButton.onclick=()=>{creating=!creating;code.value='';confirm.value='';message.textContent='';ui()};
@@ -107,7 +107,37 @@ reveal.onclick=()=>{const showing=code.type==='password';code.type=showing?'text
 // Called by the welcome screen: 'login' = เข้าระบบ, 'create' = สร้างรหัสผ่าน.
 window.musicPinMode=mode=>{if(session)return;creating=mode==='create';code.value='';confirm.value='';message.textContent='';ui()};
 [code,confirm].forEach(el=>el.addEventListener('keydown',e=>{if(e.key==='Enter')submit.click()}));
-$('outBtn').onclick=async()=>{try{await flush();const token=session?.token;setLocked();if(token)try{await device.request('/api/auth/logout',{method:'POST',token})}catch{message.textContent='ออกจากเครื่องนี้แล้ว · ไม่สามารถติดต่อบริการเพื่อปิดเซสชันเดิมได้'}}catch(e){status(e.message)}};
+$('outBtn').onclick=()=>signOut('manual');
+/* ---------- Sign-out that frees the device slot + 6-hour idle auto sign-out (2026-12-25) ----------
+   The server allows a limited number of registered browsers. A plain session logout used to keep this
+   browser registered, so slots filled up. Now every sign-out also releases this browser's slot
+   (DELETE /api/device); the next login registers it again.
+   ต่อยอด: change IDLE_LIMIT_MS to adjust the idle limit. */
+const IDLE_LIMIT_MS=6*60*60*1000,ACTIVE_KEY='music-last-active-v1',LIB_DEVICE_KEY='music-library-device-v1';
+let lastActiveWrite=0,signingOut=false;
+function lastActive(){const v=Number(localStorage.getItem(ACTIVE_KEY)||0);return Number.isFinite(v)?v:0}
+function markActive(force){const now=Date.now();if(!force&&now-lastActiveWrite<30000)return;lastActiveWrite=now;try{localStorage.setItem(ACTIVE_KEY,String(now))}catch{}}
+async function releaseSlot(){try{await device.release();try{localStorage.removeItem(LIB_DEVICE_KEY)}catch{}return true}catch{return false}}
+async function signOut(reason){
+ if(signingOut)return;signingOut=true;
+ try{
+  try{await flush()}catch(e){if(reason==='manual'){status(e.message);return}}
+  const token=session?.token;setLocked();
+  let closed=true;if(token)try{await device.request('/api/auth/logout',{method:'POST',token})}catch{closed=false}
+  const freed=await releaseSlot();
+  message.textContent=(reason==='idle'?'ออกจากระบบอัตโนมัติ เพราะไม่ได้ใช้งานเกิน 6 ชั่วโมง':'ออกจากระบบแล้ว')+(freed?' · คืนสิทธิ์เครื่องนี้แล้ว เครื่องอื่นเข้าใช้ได้':' · คืนสิทธิ์เครื่องไม่สำเร็จ ลองกด “ยกเลิกเครื่องนี้” อีกครั้งหลังเข้าสู่ระบบ')+(closed?'':' · ปิดเซสชันที่บริการไม่สำเร็จ');
+ }finally{signingOut=false}
+}
+function idleCheck(){if(session&&!signingOut&&lastActive()&&Date.now()-lastActive()>IDLE_LIMIT_MS)signOut('idle')}
+['pointerdown','keydown','touchstart','wheel'].forEach(t=>window.addEventListener(t,()=>{if(session)markActive()},{passive:true,capture:true}));
+// Music that keeps playing counts as use.
+window.addEventListener('music-player-state',e=>{if(session&&e.detail?.state==='playing')markActive()});
+setInterval(()=>{if(session&&window.MusicPlayback?.state?.()?.state==='playing')markActive();idleCheck()},60000);
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')idleCheck()});
+window.addEventListener('pageshow',idleCheck);window.addEventListener('focus',idleCheck);
+// Browser closed without signing out and reopened 6+ hours later: give the old slot back quietly.
+// Only for browsers that registered through this library (never touches a car-only browser).
+(function releaseStaleSlot(){try{if(localStorage.getItem(LIB_DEVICE_KEY)&&lastActive()&&Date.now()-lastActive()>IDLE_LIMIT_MS)releaseSlot()}catch{}})();
 
 async function recoverLocalData(pin){
  const owner=legacyOwner();if(owner&&owner!==session?.accountId)throw Error('สำเนานี้เป็นของคลังรหัสอื่น');
@@ -177,7 +207,7 @@ $('legacyRecover').onclick=async()=>{
  finally{btn.disabled=false;showRecover()}
 };
 $('profileReload').onclick=async()=>{if(dirty!==saved&&!await app.confirm({type:'confirm',title:'โหลดคลังล่าสุด',description:'รายการที่ยังไม่บันทึกบนเครื่องนี้จะถูกแทนด้วยข้อมูลล่าสุดของรหัสนี้',okText:'โหลดล่าสุด'}))return;try{await loadLibrary()}catch(e){status(e.message)}};
-$('profileRelease').onclick=async()=>{if(!await app.confirm({type:'confirm',title:'ยกเลิกเครื่องนี้',description:'คืนสิทธิ์เครื่องนี้จากจำนวน 10 เครื่อง เพลงของรหัสคุณยังอยู่ เมื่อใช้อีกครั้งต้องลงทะเบียนใหม่',okText:'ยกเลิกเครื่องนี้'}))return;try{await flush();await device.release();setLocked();message.textContent='ยกเลิกเครื่องนี้แล้ว เพลงของคุณยังอยู่'}catch(e){status(e.message)}};
+$('profileRelease').onclick=async()=>{if(!await app.confirm({type:'confirm',title:'ยกเลิกเครื่องนี้',description:'คืนสิทธิ์เครื่องนี้จากจำนวน 10 เครื่อง เพลงของรหัสคุณยังอยู่ เมื่อใช้อีกครั้งต้องลงทะเบียนใหม่',okText:'ยกเลิกเครื่องนี้'}))return;try{await flush();await device.release();try{localStorage.removeItem(LIB_DEVICE_KEY)}catch{}setLocked();message.textContent='ยกเลิกเครื่องนี้แล้ว เพลงของคุณยังอยู่'}catch(e){status(e.message)}};
 window.addEventListener('beforeunload',e=>{if(dirty!==saved){e.preventDefault();e.returnValue=''}});
 window.addEventListener('pageshow',e=>{if(e.persisted){setLocked()}else askForFreshLibrary()});
 ui();status('กรุณาเข้าสู่ระบบด้วยรหัสส่วนตัว');
