@@ -44,3 +44,6 @@ html:-webkit-full-screen{min-height:100%;overflow-y:auto}
 #musicHeader .shell-secondary #status{display:block;min-width:0;width:100%;overflow-wrap:anywhere;white-space:normal;line-height:1.5}
 @media(max-width:600px){#musicHeader .shell-actions{grid-template-columns:repeat(4,minmax(0,38px));gap:5px}#musicHeader .shell-actions>button,#musicHeader .shell-actions summary,#musicHeader .shell-actions>#wakeBtn{width:38px;height:40px;min-width:38px;min-height:40px;padding:4px;font-size:21px}}
 @media(max-width:370px){#musicHeader{grid-template-columns:minmax(0,1fr) auto;gap:4px}#musicHeader .shell-brand h1{font-size:clamp(14px,4vw,17px);letter-spacing:-.5px;white-space:normal}#musicHeader .shell-actions{grid-template-columns:repeat(4,34px);gap:3px}#musicHeader .shell-actions>button,#musicHeader .shell-actions summary,#musicHeader .shell-actions>#wakeBtn{width:34px;height:38px;min-width:34px;min-height:38px;font-size:18px}#musicHeader .shell-brand small{display:none}}
+
+#headerMorePanel>#idleChoice{display:flex;flex-direction:column;gap:6px;padding:8px 13px;font-size:14px;line-height:1.4;color:var(--t-text,inherit)}
+#idleChoice select{min-height:44px;width:100%;font-size:15px}

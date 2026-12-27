@@ -124,3 +124,12 @@ The welcome screen is shown in every browser with, in order: **เข้าร�
 - **Closed without signing out:** when a browser that signed in to the library (`music-library-device-v1`) is reopened more than 6 hours later, its old slot is released quietly on load. Car-only browsers are never touched.
 - Limitation: a browser that is never opened again keeps its slot until it is released from the server side — the search/auth gateway source is not in this repository. `IDLE_LIMIT_MS` in `accounts-client.js`.
 - `playlist-newyear-thai-intl-20261225.json`: 23 verified YouTube mixes with Playlists **เปิดปีใหม่** (15) and **ไทยสากล** (8); import via ⇩ ข้อมูล → นำเข้า JSON (merges, nothing is deleted).
+
+## Slots that stayed taken after closing (2026-12-27)
+
+- Symptom: a correct PIN was refused with 409 "สิทธิ์มือถือของรหัสนี้ครบ 3 เครื่องแล้ว". Idle sign-out only ran while the page was open, and browsers registered before 2026-12-25 were never released.
+- Closing or reloading the page now releases the slot (`releaseOnExit`, keepalive). Skipped when edits are unsaved or another tab is still signed in. A release that fails is retried on the next open (`music-release-pending-v1`).
+- Opening the page on a browser registered before 2026-12-25 releases its old slot once. Browsers that have used the car page are skipped.
+- Login screen: **คืนสิทธิ์เครื่องนี้** (no PIN needed) and steps to follow when the quota is full.
+- Header ⋯ menu: idle limit of 1/3/6/12/24 hours, saved per browser in `music-idle-hours-v1` (default 6).
+- Limitation unchanged: a browser that is lost, cleared or never reopened can only be released by the service. The service source is not in this repository.
