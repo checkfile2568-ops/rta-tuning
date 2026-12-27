@@ -42,4 +42,4 @@
 @media(min-width:700px){.rp-gap{grid-template-columns:1fr 1fr}.rp-pads{grid-template-columns:repeat(6,minmax(0,1fr))}.rp-fx{grid-template-columns:repeat(8,minmax(0,1fr))}}
 @media(prefers-reduced-motion:reduce){#rpGap i,#rpGap i:after{transition:none}}
 @media(max-width:359px){#rhythmPanel .rp-fx button{font-size:13px;padding:6px 0}}
-#rhythmPanel .rp-now button:disabled{background:#1b2536;color:#7d8aa0;opacity:1}
+#rhythmPanel #rpGo:disabled,#rhythmPanel #rpStop:disabled{background:#1b2536;color:#7d8aa0;opacity:1}
