@@ -15,5 +15,5 @@ async function release(){let held=true;try{await request('/api/device',{method:'
 // Page is closing: keepalive lets the request finish after the tab is gone. The reply cannot be awaited.
 function releaseOnExit(){registered=null;try{fetch(base+'/api/device',{method:'DELETE',headers:{'X-Music-Device':deviceToken()},keepalive:true}).catch(()=>{})}catch{}}
 window.MusicDevice=Object.freeze({base,request,ensure,release,releaseOnExit,token:deviceToken,forgetRegistration:()=>{registered=null}});
-window.musicSearchFetch=async(target,options={})=>{if(String(target).startsWith(base+'/api/search')){await ensure();return fetch(target,{...options,headers:{...Object.fromEntries(new Headers(options.headers)),'X-Music-Device':deviceToken()}})}return fetch(target,options)};
+window.musicSearchFetch=async(target,options={})=>{if(String(target).startsWith(base+'/api/search')){try{await ensure()}catch(e){throw e.status===401?Error('ค้นหาในเว็บใช้ได้เมื่อเข้าด้วยรหัส · ตอนนี้ค้นบน YouTube แล้วคัดลอกลิงก์มาเพิ่มได้'):e}return fetch(target,{...options,headers:{...Object.fromEntries(new Headers(options.headers)),'X-Music-Device':deviceToken()}})}return fetch(target,options)};
 })();
