@@ -140,3 +140,12 @@ The welcome screen is shown in every browser with, in order: **เข้าร�
 - The PIN library is unchanged: header ⋯ → **เข้าคลังด้วยรหัส**. After a successful PIN login that browser shows the PIN screen first again (`music-entry-mode-v1`); **เข้าใช้ทันที ไม่ต้องใส่รหัส** switches back.
 - In-page YouTube search still needs a browser registered with a PIN (service rule). Without it the page offers the YouTube results link; paste the link to add a song.
 - The two libraries are not merged automatically. Use ⇩ ข้อมูล → export/import JSON.
+
+## Rhythm control screen — trial (2026-12-28)
+
+- Opens only with `?rhythm=1` (`https://checkfile2568-ops.github.io/rta-tuning/music/?rhythm=1`). The normal address loads none of these files.
+- Files: `rhythm-engine.js` (patterns and effects, all synthesised with Web Audio, no samples), `rhythm-panel.js` (screen and timing), `rhythm-panel.css`. To correct a rhythm, edit `bpm` / `bars` in `rhythm-engine.js`.
+- `index.html` has two small additions: the loader, and `window.MusicBetweenSongs?.(next)` when a song ends. Without the panel the next song starts immediately, as before.
+- A rhythm never plays on top of a song. Tapping a pad pauses the song, plays the rhythm for the chosen time, then continues the song. With **คั่นจังหวะก่อนขึ้นเพลงใหม่** on, the rhythm plays after a song ends and then the next song starts. Any song start, stop or skip ends the rhythm. Only the short effects can be heard during a song.
+- The last bar is a drum fill, so the length is rounded to whole bars. If the phone suspends audio, the next song still starts about 8 seconds after the chosen time.
+- Settings are kept in this browser: `music-rhythm-panel-v1`.
