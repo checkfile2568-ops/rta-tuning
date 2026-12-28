@@ -1,0 +1,13 @@
+<!doctype html><html lang="th"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#0b1320"><meta name="referrer" content="no-referrer"><meta name="robots" content="noindex"><title>ควบคุมเพลง · Music YouTube</title><link rel="icon" href="icon-192.png">
+<link rel="stylesheet" href="rhythm-panel.css?v=20261228-remote1"><link rel="stylesheet" href="remote.css?v=20261228-remote1"></head><body>
+<header><strong>ควบคุมเพลง</strong><span id="link" role="status">กำลังเชื่อมต่อ…</span></header>
+<main id="main"><p id="help" hidden></p>
+<section id="player" aria-label="เพลง"><p id="title">ยังไม่ได้เลือกเพลง</p><p id="state"></p>
+<div class="keys"><button type="button" id="previous" aria-label="เพลงก่อนหน้า"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 5h2.5v14H6zM20 5v14L9.5 12z"/></svg></button><button type="button" id="play"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.5v15L20 12z"/></svg><span>เล่น</span></button><button type="button" id="next" aria-label="เพลงถัดไป"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15.5 5H18v14h-2.5zM4 5l10.5 7L4 19z"/></svg></button></div>
+<label class="volume"><span>เสียงเพลง</span><input type="range" id="volume" min="0" max="100"><output id="volumeText"></output></label>
+<div class="options"><button type="button" id="shuffle" aria-pressed="false">สุ่มเพลง</button><button type="button" id="repeat" aria-pressed="false">เล่นซ้ำ</button></div></section>
+<div class="tabs" role="tablist"><button type="button" role="tab" id="tabRhythm" aria-controls="rhythmPanel" aria-selected="true">จังหวะ</button><button type="button" role="tab" id="tabSongs" aria-controls="songs" aria-selected="false">เลือกเพลง</button></div>
+<section id="rhythmPanel" role="tabpanel" aria-labelledby="tabRhythm"><p id="unlock" hidden>แตะที่จอหลัก 1 ครั้ง เพื่อเปิดเสียงจังหวะ</p><div id="rpBody"></div></section>
+<section id="songs" role="tabpanel" aria-labelledby="tabSongs" hidden><input type="search" id="find" placeholder="พิมพ์ชื่อเพลงในคลัง" aria-label="ค้นหาเพลงในคลัง"><p id="found"></p><ul id="list"></ul></section>
+</main>
+<script src="rhythm-engine.js?v=20261228-remote1"></script><script src="rhythm-view.js?v=20261228-remote1"></script><script src="remote-link.js?v=20261228-remote1"></script><script src="remote.js?v=20261228-remote1"></script></body></html>
