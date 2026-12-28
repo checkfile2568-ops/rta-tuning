@@ -156,3 +156,8 @@ The welcome screen is shown in every browser with, in order: **เข้าร�
 - Not signed in = no icon. Nothing is loaded until the icon is pressed. The link ends on sign-out, idle sign-out, closing or reloading the page, **เลิกควบคุม** or **สร้าง QR ใหม่**; the old QR then stops working.
 - Files: `remote-host.js` (main page), `remote.html/.js/.css` (phone), `remote-link.js` (link and encryption), `rhythm-view.js` (rhythm buttons shared with `?rhythm=1`). `accounts-client.js` sends `music-session` on sign-in and sign-out.
 - Messages are end-to-end encrypted (AES-GCM) with a key carried only in the QR link, and each message is accepted once. The room is deleted when the main page goes away.
+
+## Song stuck while starting (2026-12-28)
+
+- YouTube sometimes accepts a play command and then sends nothing. `recoverStall()` in `index.html` watches only the start of a song: after 9 s it asks the same player again, after 18 s it rebuilds the player (same song, same second), after about 27 s it shows **YouTube ไม่ตอบสนอง** with **เชื่อมต่อใหม่**.
+- Left alone: buffering in the middle of a song, a slow connection that is still receiving video, and a song the user paused. It never skips to another song.

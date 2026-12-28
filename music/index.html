@@ -564,7 +564,22 @@ let playbackState='idle',playIntent=false,videoHidden=true,resumeAt=0,playerEpoc
 // Do not loop through an unavailable Playlist forever or skip on network/site-wide errors.
 const unavailableInSequence=new Set();
 function playbackInfo(){return {state:playbackState,title:valid(selected)?$('now').textContent:'เลือกเพลงเพื่อเริ่มเล่น',videoHidden,selected:!!selected}}
-function setPlayback(state,message){playbackState=state;if(message)status(message);window.dispatchEvent(new CustomEvent('music-player-state',{detail:playbackInfo()}))}
+// YouTube sometimes accepts a play command and then goes silent. Watch only the start of a song (not buffering in the middle):
+// ask the same player again, then rebuild it, then tell the user. A player that is still receiving video is left alone.
+const STALL_MS=9000;let stallTimer=null,stallTries=0,stallLoaded=0;
+function clearStall(){clearTimeout(stallTimer);stallTimer=null;stallTries=0;stallLoaded=0}
+function armStall(){clearTimeout(stallTimer);stallTimer=setTimeout(recoverStall,STALL_MS)}
+function recoverStall(){
+ clearTimeout(stallTimer);stallTimer=null;if(!playIntent||!ready||videoHidden||!valid(selected))return;
+ let loaded=0;try{loaded=player.getVideoLoadedFraction?.()||0;resumeAt=player.getCurrentTime?.()||(stallTries?resumeAt:0)}catch{}
+ if(loaded>stallLoaded){stallLoaded=loaded;armStall();return}
+ const attempt=++stallTries;stallLoaded=0;
+ if(attempt>2){clearStall();showYTProblem('YouTube ไม่ตอบสนอง','กด “เชื่อมต่อใหม่” หรือเลือกเพลงอื่น');return}
+ armStall();setPlayback('loading','YouTube ตอบช้า · กำลังลองใหม่ให้…');
+ if(attempt===1){try{player.loadVideoById({videoId:selected,startSeconds:resumeAt});return}catch{}}
+ resetPlayer();window.pendingYoutubeSong=selected;loadYTApi();
+}
+function setPlayback(state,message){if(state==='loading'){if(!stallTimer)armStall()}else if(state!=='buffering')clearStall();playbackState=state;if(message)status(message);window.dispatchEvent(new CustomEvent('music-player-state',{detail:playbackInfo()}))}
 function showYTProblem(title,description){stopYTWatchdogs();ytProblem.hidden=false;$('playerProblemTitle').textContent=title;$('playerProblemDescription').textContent=description;$('notice').textContent=title+' · '+description;playIntent=false;setPlayback('error','เล่นวิดีโอไม่สำเร็จ · เลือกเพลงอื่นหรือลองใหม่')}
 function clearYTProblem(){ytProblem.hidden=true;$('notice').textContent='เล่นผ่าน YouTube Player โดยตรง · บางคลิปต้องเปิดบน YouTube ↗'}
 function stopYTWatchdogs(){clearTimeout(youtubeApiTimer);clearTimeout(youtubeReadyTimer);youtubeApiTimer=null;youtubeReadyTimer=null}
@@ -579,7 +594,7 @@ function beginYTPlayer(){
  clearTimeout(youtubeApiTimer);const epoch=++playerEpoch;
  try{
   player=new window.YT.Player('player',{height:'100%',width:'100%',videoId:chosen,playerVars:{playsinline:1,rel:0,autoplay:playIntent?1:0,start:Math.floor(resumeAt),origin:window.location.origin},events:{
-   onReady:e=>{if(epoch!==playerEpoch)return;stopYTWatchdogs();ready=true;ytRetry=0;clearYTProblem();setVolumeUI($('volume').value);const id=selected||window.pendingYoutubeSong;window.pendingYoutubeSong=null;if(!valid(id))return;try{if(playIntent){setPlayback('loading','กำลังโหลดเพลง…');if(id===chosen)e.target.playVideo();else e.target.loadVideoById({videoId:id,startSeconds:resumeAt})}else{e.target.cueVideoById({videoId:id,startSeconds:resumeAt});setPlayback(playbackState==='stopped'?'stopped':'paused')}}catch{showYTProblem('เปิดวิดีโอไม่ได้','ตรวจสอบเพลงแล้วลองอีกครั้ง')}},
+   onReady:e=>{if(epoch!==playerEpoch)return;stopYTWatchdogs();ready=true;ytRetry=0;armStall();clearYTProblem();setVolumeUI($('volume').value);const id=selected||window.pendingYoutubeSong;window.pendingYoutubeSong=null;if(!valid(id))return;try{if(playIntent){setPlayback('loading','กำลังโหลดเพลง…');if(id===chosen)e.target.playVideo();else e.target.loadVideoById({videoId:id,startSeconds:resumeAt})}else{e.target.cueVideoById({videoId:id,startSeconds:resumeAt});setPlayback(playbackState==='stopped'?'stopped':'paused')}}catch{showYTProblem('เปิดวิดีโอไม่ได้','ตรวจสอบเพลงแล้วลองอีกครั้ง')}},
    onStateChange:e=>{if(epoch!==playerEpoch)return;const states=window.YT.PlayerState;if(e.data===states.PLAYING){if(videoHidden){try{e.target.pauseVideo()}catch{}return}unavailableInSequence.clear();playIntent=true;clearYTProblem();setPlayback('playing','กำลังเล่นเพลงจาก YouTube')}else if(e.data===states.BUFFERING){if(playIntent)setPlayback('buffering','กำลังโหลดข้อมูลเพลง…')}else if(e.data===states.PAUSED){if(playbackState!=='stopped'){playIntent=false;setPlayback('paused','พักเพลงแล้ว')}}else if(e.data===states.ENDED&&playIntent){playIntent=false;setPlayback('ended','เพลงจบแล้ว');const next=()=>advance(1,true);if(!window.MusicBetweenSongs?.(next))next()}},
    onError:e=>{if(epoch!==playerEpoch)return;const code=e?.data;
     // Only a per-video unavailable/embed-restricted error may skip to the next
@@ -610,7 +625,7 @@ function loadYTApi(force=false){
  loadingScript=script;document.head.appendChild(script);armApiTimer();
 }
 function start(id,meta=null,automatic=false){
- if(!valid(id))return;if(!automatic)unavailableInSequence.clear();if(meta)transientSong={id,title:String(meta.title||'YouTube').slice(0,300),channel:String(meta.channel||'').slice(0,200)};else if(transientSong?.id!==id)transientSong=null;const broken=!ytProblem.hidden,switching=selected!==id;selected=id;resumeAt=0;playIntent=true;revealVideo();$('now').textContent=songs.find(x=>x.id===id)?.title||(transientSong?.id===id?transientSong.title:'กำลังเล่น');clearYTProblem();window.dispatchEvent(new CustomEvent('music-song-start',{detail:{id}}));setPlayback('loading','กำลังโหลดเพลง…');window.pendingYoutubeSong=id;
+ if(!valid(id))return;if(!automatic)unavailableInSequence.clear();if(meta)transientSong={id,title:String(meta.title||'YouTube').slice(0,300),channel:String(meta.channel||'').slice(0,200)};else if(transientSong?.id!==id)transientSong=null;const broken=!ytProblem.hidden,switching=selected!==id;selected=id;resumeAt=0;playIntent=true;clearStall();revealVideo();$('now').textContent=songs.find(x=>x.id===id)?.title||(transientSong?.id===id?transientSong.title:'กำลังเล่น');clearYTProblem();window.dispatchEvent(new CustomEvent('music-song-start',{detail:{id}}));setPlayback('loading','กำลังโหลดเพลง…');window.pendingYoutubeSong=id;
  if(ready){window.pendingYoutubeSong=null;try{player.loadVideoById({videoId:id,startSeconds:0})}catch{showYTProblem('เปิดวิดีโอไม่ได้','ลองเชื่อมต่อใหม่')}}else{if(player&&(broken||switching))resetPlayer();loadYTApi()}
 }
 function advance(dir,ended=false,afterError=false){
