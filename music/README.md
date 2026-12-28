@@ -149,3 +149,10 @@ The welcome screen is shown in every browser with, in order: **เข้าร�
 - A rhythm never plays on top of a song. Tapping a pad pauses the song, plays the rhythm for the chosen time, then continues the song. With **คั่นจังหวะก่อนขึ้นเพลงใหม่** on, the rhythm plays after a song ends and then the next song starts. Any song start, stop or skip ends the rhythm. Only the short effects can be heard during a song.
 - The last bar is a drum fill, so the length is rounded to whole bars. If the phone suspends audio, the next song still starts about 8 seconds after the chosen time.
 - Settings are kept in this browser: `music-rhythm-panel-v1`.
+
+## Phone remote by QR (2026-12-28)
+
+- After a PIN sign-in the header shows a phone icon (`#remoteOpen`). It opens a QR of `remote.html`; a phone that scans it controls this page: play/pause, previous/next, song volume, shuffle/repeat, pick a song from the library, and the rhythm buttons. Sound always comes from the main page. The phone needs no PIN and uses no device slot.
+- Not signed in = no icon. Nothing is loaded until the icon is pressed. The link ends on sign-out, idle sign-out, closing or reloading the page, **เลิกควบคุม** or **สร้าง QR ใหม่**; the old QR then stops working.
+- Files: `remote-host.js` (main page), `remote.html/.js/.css` (phone), `remote-link.js` (link and encryption), `rhythm-view.js` (rhythm buttons shared with `?rhythm=1`). `accounts-client.js` sends `music-session` on sign-in and sign-out.
+- Messages are end-to-end encrypted (AES-GCM) with a key carried only in the QR link, and each message is accepted once. The room is deleted when the main page goes away.

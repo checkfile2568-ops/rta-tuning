@@ -67,5 +67,8 @@ const effects={
  laser:(c,o,t)=>[0,.13,.26].forEach(d=>slide(c,o,'square',2400,t+d,.12,220,.3,.002)),
  rocket:(c,o,t)=>{slide(c,o,'sine',700,t,.8,2600,.1,.05);nz(c,fl(c,env(c,o,t,.06,.1,.7),'bandpass',3000,2),t,.8);const b=t+.95;slide(c,o,'sine',130,b,.7,34,.8,.002);nz(c,fl(c,env(c,o,b,.4,.002,.8),'lowpass',900),b,.8);nz(c,fl(c,env(c,o,b+.08,.12,.01,1.1),'highpass',5000),b+.08,1.1)}
 };
-return {R,step,fill,crash,output,effects};
+const EFFECT_NAMES=[['ching','ฉิ่ง'],['chap','ฉาบ'],['clap','ปรบมือ'],['hey','เฮ!'],['horn','แตร'],['laser','เลเซอร์'],['rocket','จรวด'],['fill','ลูกส่ง']];
+// Seconds a rhythm plays before the music continues; 0 = until someone presses the button.
+const LENGTHS=[[8,'8 วินาที'],[15,'15 วินาที'],[30,'30 วินาที'],[60,'1 นาที'],[120,'2 นาที'],[180,'3 นาที'],[300,'5 นาที'],[0,'จนกว่าจะกดเล่นต่อ']];
+return {R,step,fill,crash,output,effects,EFFECT_NAMES,LENGTHS};
 })();

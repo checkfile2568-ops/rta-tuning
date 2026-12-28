@@ -1,14 +1,14 @@
-/* Rhythm control screen (trial). Loaded only by index.html?rhythm=1 — see README "Rhythm control screen".
+/* Rhythm player. Loaded by index.html?rhythm=1 (shows the buttons on this page) or by remote-host.js (buttons on the phone).
+   Everything goes through MusicRhythm.do(action, value) and MusicRhythm.state(); changes fire 'music-rhythm-state'.
    A rhythm never plays on top of a song: a pad pauses the song first, and any song start stops the rhythm.
    YouTube audio is not read, mixed or changed; this file only calls play/pause and waits between songs. */
 (()=>{'use strict';
 const KEY='music-rhythm-panel-v1',E=window.RhythmEngine;
-const LENGTHS=[[8,'8 วินาที'],[15,'15 วินาที'],[30,'30 วินาที'],[60,'1 นาที'],[120,'2 นาที'],[180,'3 นาที'],[300,'5 นาที'],[0,'จนกว่าจะกดเล่นต่อ']];
 const saved=(()=>{try{return JSON.parse(localStorage.getItem(KEY))||{}}catch{return {}}})();
 const cfg={
  gap:saved.gap===true,random:saved.random===true,open:saved.open!==false,
  rhythm:E.R[saved.rhythm]?saved.rhythm:'samcha',
- seconds:LENGTHS.some(l=>l[0]===saved.seconds)?saved.seconds:15,
+ seconds:E.LENGTHS.some(l=>l[0]===saved.seconds)?saved.seconds:15,
  volume:Number.isFinite(saved.volume)?Math.min(100,Math.max(0,saved.volume)):75,
  bpm:saved.bpm&&typeof saved.bpm==='object'?saved.bpm:{}
 };
@@ -19,7 +19,7 @@ const bpmOf=k=>{const v=Number(cfg.bpm[k]);return v>=60&&v<=180?v:E.R[k].bpm};
 let ctx=null,master=null;
 const level=()=>(cfg.volume/100)**1.5*1.1;
 // Browsers only allow sound after a tap, so this runs from taps (and once from the first tap on the page).
-function wake(){try{if(!ctx){ctx=new (window.AudioContext||window.webkitAudioContext)();master=E.output(ctx,level())}if(ctx.state!=='running')ctx.resume().catch(()=>{});return true}catch{return false}}
+function wake(){try{if(!ctx){ctx=new (window.AudioContext||window.webkitAudioContext)();master=E.output(ctx,level());ctx.onstatechange=draw}if(ctx.state!=='running')ctx.resume().catch(()=>{});return true}catch{return false}}
 
 /* ---------- Rhythm run ----------
    run.then: 'next' = go to the next song, 'resume' = continue the paused song, null = nothing waits. */
@@ -60,7 +60,6 @@ function pump(){
   if(!r.filling)E.step(ctx,r.bus,r.id,r.bar,r.step,r.next);
   r.next+=sd;if(++r.step===16){r.step=0;r.bar++}
  }
- tick();
 }
 
 /* ---------- Links to the player ---------- */
@@ -71,7 +70,7 @@ function pick(){
 }
 // Called by index.html when a song ends. true = this screen will call go() itself.
 window.MusicBetweenSongs=go=>{
- if(!cfg.gap||!ctx||ctx.state!=='running')return false;
+ if(!enabled||!cfg.gap||!ctx||ctx.state!=='running')return false;
  begin(pick(),'next',go);return true;
 };
 window.addEventListener('music-song-start',silence);
@@ -100,71 +99,38 @@ function tapEffect(id){
  if(run){run.fill=true;return}
  const sd=60/bpmOf(cfg.rhythm)/4,t=ctx.currentTime+.03;E.fill(ctx,master,t,sd);E.crash(ctx,master,t+sd*16);
 }
-let taps=[];
-function tapTempo(){
- const now=performance.now();if(taps.length&&now-taps[taps.length-1]>2000)taps=[];
- taps.push(now);if(taps.length>8)taps.shift();
- if(taps.length<4){$('rpTap').textContent='เคาะอีก '+(4-taps.length);return}
- $('rpTap').textContent='เคาะจังหวะ';setBpm(60000*(taps.length-1)/(taps[taps.length-1]-taps[0]));
-}
-const current=()=>run?run.id:cfg.rhythm;
-function setBpm(v){cfg.bpm[current()]=Math.round(Math.min(180,Math.max(60,v)));save();draw()}
+const current=()=>run?run.switchTo||run.id:cfg.rhythm;
+const actions={
+ wake,tap:id=>{if(E.R[id])tapRhythm(id)},effect:id=>{if(id==='fill'||Object.hasOwn(E.effects,id))tapEffect(id)},
+ gap:v=>{wake();cfg.gap=!!v},random:v=>{cfg.random=!!v},
+ seconds:v=>{if(!E.LENGTHS.some(l=>l[0]===v))return;cfg.seconds=v;if(run?.then&&!run.ending){run.endAt=v?ctx.currentTime+v:0;run.limit=v?Date.now()+(v+8)*1000:0}},
+ volume:v=>{if(!Number.isFinite(v))return;cfg.volume=Math.min(100,Math.max(0,Math.round(v)));if(master)master.gain.value=level()},
+ bpm:v=>{if(!Number.isFinite(v))return;if(v)cfg.bpm[current()]=Math.round(Math.min(180,Math.max(60,v)));else delete cfg.bpm[current()]}, // 0 = original speed
+ go:()=>{if(run?.then)finish()},stop:silence
+};
+let enabled=false;
+const state=()=>({on:run?current():null,then:run?.then||null,left:run?.endAt?Math.max(.1,run.endAt-ctx.currentTime):0,chosen:cfg.rhythm,gap:cfg.gap,seconds:cfg.seconds,random:cfg.random,volume:cfg.volume,bpm:bpmOf(current()),audio:ctx?.state==='running'});
+function draw(){window.dispatchEvent(new CustomEvent('music-rhythm-state',{detail:state()}))}
+window.MusicRhythm=Object.freeze({state,
+ do(action,value){if(!Object.hasOwn(actions,action)||document.documentElement.classList.contains('pin-locked'))return;actions[action](value);if(action!=='wake')save();draw()},
+ // Off = no rhythm between songs. The remote turns this on while it is in use.
+ enable(on){enabled=!!on||trial;if(!enabled)silence()}
+});
+const trial=new URLSearchParams(location.search).get('rhythm')==='1';enabled=trial;
+// Sound can start only after a tap on this device, and phones may suspend it again.
+document.addEventListener('pointerdown',()=>{if(enabled&&ctx?.state!=='running')wake()},true);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&run&&ctx.state!=='running')ctx.resume().catch(()=>{})});
 
-/* ---------- Screen ---------- */
-const $=id=>document.getElementById(id);
-let root=null,section=null;
+/* ---------- Buttons on this page (trial address only) ---------- */
 function build(){
- section=$('classicRecord');const deck=section?.querySelector('.record-console');if(!deck)return;
- root=document.createElement('div');root.id='rhythmPanel';
- root.innerHTML='<div class="rp-head"><strong>จอควบคุมจังหวะ <span class="rp-trial">ทดลอง</span></strong><button type="button" id="rpOpen" aria-controls="rpBody"></button></div>'+
- '<div id="rpBody"><div class="rp-gap"><button type="button" id="rpGap" role="switch"><i aria-hidden="true"></i><span>คั่นจังหวะก่อนขึ้นเพลงใหม่</span></button>'+
- '<label class="rp-field"><span>เล่นจังหวะนาน</span><select id="rpSeconds"></select></label></div>'+
- '<div class="rp-pads" id="rpRhythms" role="group" aria-label="จังหวะ"></div>'+
- '<p id="rpStatus" role="status"></p>'+
- '<div class="rp-now" id="rpNow"><button type="button" id="rpGo"></button><button type="button" id="rpStop">หยุดเสียง</button></div>'+
- '<div class="rp-pads rp-fx" id="rpFx" role="group" aria-label="เสียงพิเศษ"></div>'+
- '<details class="rp-more"><summary>ปรับความเร็วและเสียง</summary>'+
- '<div class="rp-tempo"><button type="button" id="rpSlow" aria-label="ช้าลง">−</button><output id="rpBpm"></output><button type="button" id="rpFast" aria-label="เร็วขึ้น">+</button><button type="button" id="rpTap">เคาะจังหวะ</button><button type="button" id="rpReset">ค่าเดิม</button></div>'+
- '<label class="rp-field"><span>ความดังจังหวะ</span><input type="range" id="rpVolume" min="0" max="100"></label>'+
- '<label class="rp-check"><input type="checkbox" id="rpRandom"><span>สุ่มจังหวะใหม่ทุกครั้งที่คั่นเพลง</span></label></details></div>';
+ const section=document.getElementById('classicRecord'),deck=section?.querySelector('.record-console');if(!trial||!deck||!window.RhythmView)return;
+ const root=document.createElement('div');root.id='rhythmPanel';
+ root.innerHTML='<div class="rp-head"><strong>จอควบคุมจังหวะ <span class="rp-trial">ทดลอง</span></strong><button type="button" id="rpOpen" aria-controls="rpBody"></button></div><div id="rpBody"></div>';
  deck.before(root);
- for(const [id,r] of Object.entries(E.R)){const b=document.createElement('button');b.type='button';b.className='rp-rhythm';b.dataset.id=id;b.style.setProperty('--pad',r.color);b.textContent=r.name;b.onclick=()=>tapRhythm(id);$('rpRhythms').append(b)}
- for(const [id,name] of [['ching','ฉิ่ง'],['chap','ฉาบ'],['clap','ปรบมือ'],['hey','เฮ!'],['horn','แตร'],['laser','เลเซอร์'],['rocket','จรวด'],['fill','ลูกส่ง']]){const b=document.createElement('button');b.type='button';b.dataset.fx=id;b.textContent=name;b.onclick=()=>tapEffect(id);$('rpFx').append(b)}
- for(const [v,t] of LENGTHS){const o=document.createElement('option');o.value=v;o.textContent=t;$('rpSeconds').append(o)}
- $('rpSeconds').value=cfg.seconds;$('rpVolume').value=cfg.volume;$('rpRandom').checked=cfg.random;
- $('rpOpen').onclick=()=>{cfg.open=!cfg.open;save();draw()};
- $('rpGap').onclick=()=>{wake();cfg.gap=!cfg.gap;save();draw()};
- $('rpSeconds').onchange=e=>{cfg.seconds=Number(e.target.value);save();if(run?.then&&!run.ending){run.endAt=cfg.seconds?ctx.currentTime+cfg.seconds:0;run.limit=cfg.seconds?Date.now()+(cfg.seconds+8)*1000:0}draw()};
- $('rpGo').onclick=()=>{if(run?.then)finish()};
- $('rpStop').onclick=()=>silence();
- $('rpSlow').onclick=()=>setBpm(bpmOf(current())-2);$('rpFast').onclick=()=>setBpm(bpmOf(current())+2);
- $('rpReset').onclick=()=>{delete cfg.bpm[current()];save();draw()};$('rpTap').onclick=tapTempo;
- $('rpVolume').oninput=e=>{cfg.volume=Number(e.target.value);if(master)master.gain.value=level()};$('rpVolume').onchange=save;
- $('rpRandom').onchange=e=>{cfg.random=e.target.checked;save();draw()};
- document.addEventListener('pointerdown',wake,{once:true,capture:true});
- document.addEventListener('visibilitychange',()=>{if(!document.hidden&&run&&ctx.state!=='running')ctx.resume().catch(()=>{})});
- draw();
-}
-function draw(){
- if(!root)return;
- section.classList.toggle('rp-open',cfg.open);$('rpBody').hidden=!cfg.open;
- $('rpOpen').textContent=cfg.open?'ย่อ':'เปิด';$('rpOpen').setAttribute('aria-expanded',String(cfg.open));
- $('rpGap').setAttribute('aria-checked',String(cfg.gap));
- const on=run&&(run.switchTo||run.id);
- for(const b of $('rpRhythms').children){b.setAttribute('aria-pressed',String(b.dataset.id===on));b.classList.toggle('is-chosen',!run&&!cfg.random&&b.dataset.id===cfg.rhythm)}
- $('rpBpm').textContent=E.R[current()].name+' '+bpmOf(current())+' BPM';
- // Always in place (disabled when idle) so the pads never move under a finger.
- $('rpStop').disabled=!run;$('rpGo').disabled=!run?.then;$('rpGo').textContent=run?.then==='next'?'ขึ้นเพลงใหม่เลย':'เล่นเพลงต่อเลย';
- const chosen=cfg.random?'จังหวะแบบสุ่ม':E.R[cfg.rhythm].name;
- $('rpStatus').textContent=run?(E.R[on].name+(run.then==='next'?' · แล้วขึ้นเพลงใหม่':run.then==='resume'?' · พักเพลงไว้ แล้วเล่นต่อ':' · แตะซ้ำเพื่อหยุด')):cfg.gap?'เพลงจบแล้วจะคั่นด้วย'+(cfg.random?'':' ')+chosen:'แตะจังหวะเพื่อเริ่ม';
- lastLeft=null;tick();
-}
-let lastLeft=null;
-// The countdown sits on the button, outside the live status, so screen readers are not interrupted every second.
-function tick(){
- if(!root||!run?.then)return;
- const left=run.endAt?Math.max(0,Math.ceil(run.endAt-ctx.currentTime)):null;if(left===lastLeft)return;lastLeft=left;
- $('rpGo').textContent=(run.then==='next'?'ขึ้นเพลงใหม่เลย':'เล่นเพลงต่อเลย')+(left===null?'':' ('+Math.floor(left/60)+':'+String(left%60).padStart(2,'0')+')');
+ const render=window.RhythmView(document.getElementById('rpBody'),window.MusicRhythm.do),open=document.getElementById('rpOpen');
+ const fold=()=>{section.classList.toggle('rp-open',cfg.open);document.getElementById('rpBody').hidden=!cfg.open;open.textContent=cfg.open?'ย่อ':'เปิด';open.setAttribute('aria-expanded',String(cfg.open))};
+ open.onclick=()=>{cfg.open=!cfg.open;save();fold()};
+ window.addEventListener('music-rhythm-state',e=>render(e.detail));fold();draw();
 }
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',build);else build();
 })();
