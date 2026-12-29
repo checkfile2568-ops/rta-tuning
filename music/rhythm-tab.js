@@ -2,7 +2,7 @@
    Also the only loader of the rhythm files (remote-host.js uses it too), so they are never loaded twice.
    Nothing is downloaded until the tab, the phone remote or a saved "คั่นจังหวะ" setting needs it. */
 (()=>{'use strict';
-const V='?v=20261229-audio4',tab=document.querySelector('[data-music-menu="rhythm"]'),nav=tab.parentElement,note=document.getElementById('rhythmTabNote');
+const V='?v=20261229-fade1',tab=document.querySelector('[data-music-menu="rhythm"]'),nav=tab.parentElement,note=document.getElementById('rhythmTabNote');
 const add=src=>new Promise((ok,no)=>{const s=document.createElement('script');s.src=src+V;s.onload=ok;s.onerror=()=>{s.remove();no(Error('load'))};document.head.append(s)});
 let loading=null,render=null;
 window.loadMusicRhythm=()=>loading||=(async()=>{

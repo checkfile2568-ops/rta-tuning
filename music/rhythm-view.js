@@ -3,7 +3,8 @@
 window.RhythmView=(root,send)=>{'use strict';
 const E=window.RhythmEngine,$=s=>root.querySelector(s);let state=null,endsAt=0;
 root.innerHTML='<div class="rp-gap"><button type="button" id="rpGap" role="switch"><i aria-hidden="true"></i><span>คั่นจังหวะก่อนขึ้นเพลงใหม่</span></button>'+
- '<label class="rp-field"><span>เล่นจังหวะนาน</span><select id="rpSeconds"></select></label></div>'+
+ '<label class="rp-field"><span>เล่นจังหวะนาน</span><select id="rpSeconds"></select></label>'+
+ '<div class="rp-fades"><label><span>เฟดอิน · ค่อยดังขึ้น</span><select id="rpFadeIn"></select></label><label><span>เฟดเอาต์ · ค่อยเบาลง</span><select id="rpFadeOut"></select></label></div></div>'+
  '<div class="rp-pads" id="rpRhythms" role="group" aria-label="จังหวะ"></div>'+
  '<p id="rpStatus" role="status"></p>'+
  '<div class="rp-now"><button type="button" id="rpGo"></button><button type="button" id="rpStop">หยุดเสียง</button></div>'+
@@ -14,9 +15,10 @@ root.innerHTML='<div class="rp-gap"><button type="button" id="rpGap" role="switc
  '<label class="rp-check"><input type="checkbox" id="rpRandom"><span>สุ่มจังหวะใหม่ทุกครั้งที่คั่นเพลง</span></label></details>';
 for(const [id,r] of [['lukthung',E.R.lukthung],...Object.entries(E.SAMPLES)]){const b=document.createElement('button');b.type='button';b.className='rp-rhythm';b.dataset.id=id;b.style.setProperty('--pad',r.color);b.textContent=r.name;b.onclick=()=>send('tap',id);$('#rpRhythms').append(b)}
 for(const [id,name] of E.EFFECT_NAMES){const b=document.createElement('button');b.type='button';b.dataset.fx=id;b.textContent=name;b.onclick=()=>send('effect',id);$('#rpFx').append(b)}
-for(const [v,t] of E.LENGTHS){const o=document.createElement('option');o.value=v;o.textContent=t;$('#rpSeconds').append(o)}
+for(const [id,list] of [['#rpSeconds',E.LENGTHS],['#rpFadeIn',E.FADES],['#rpFadeOut',E.FADES]])for(const [v,t] of list){const o=document.createElement('option');o.value=v;o.textContent=t;$(id).append(o)}
 $('#rpGap').onclick=()=>send('gap',!state?.gap);
 $('#rpSeconds').onchange=e=>send('seconds',Number(e.target.value));
+$('#rpFadeIn').onchange=e=>send('fadeIn',Number(e.target.value));$('#rpFadeOut').onchange=e=>send('fadeOut',Number(e.target.value));
 $('#rpGo').onclick=()=>send('go');$('#rpStop').onclick=()=>send('stop');
 $('#rpSlow').onclick=()=>state&&send('bpm',state.bpm-2);$('#rpFast').onclick=()=>state&&send('bpm',state.bpm+2);$('#rpReset').onclick=()=>send('bpm',0);
 let volumeTimer=0,volumeHeld=0;
@@ -39,7 +41,7 @@ function count(){
 setInterval(count,250);
 return next=>{
  state=next;endsAt=state.left?Date.now()+state.left*1000:0;
- $('#rpGap').setAttribute('aria-checked',String(state.gap));$('#rpSeconds').value=state.seconds;$('#rpRandom').checked=state.random;
+ $('#rpGap').setAttribute('aria-checked',String(state.gap));$('#rpSeconds').value=state.seconds;$('#rpFadeIn').value=state.fadeIn;$('#rpFadeOut').value=state.fadeOut;$('#rpRandom').checked=state.random;
  if(Date.now()>volumeHeld)$('#rpVolume').value=state.volume;
  for(const b of $('#rpRhythms').children){b.setAttribute('aria-pressed',String(b.dataset.id===state.on));b.classList.toggle('is-chosen',!state.on&&!state.random&&b.dataset.id===state.chosen)}
  const name=k=>E.R[k]?.name||E.SAMPLES[k]?.name||'';

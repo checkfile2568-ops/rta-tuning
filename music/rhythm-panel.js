@@ -10,21 +10,13 @@ const cfg={
  rhythm:(saved.rhythm==='lukthung'||Object.hasOwn(E.SAMPLES,saved.rhythm))?saved.rhythm:'lukthung',
  seconds:E.LENGTHS.some(l=>l[0]===saved.seconds)?saved.seconds:15,
  volume:Number.isFinite(saved.volume)?Math.min(100,Math.max(0,saved.volume)):75,
+ fadeIn:E.FADES.some(f=>f[0]===saved.fadeIn)?saved.fadeIn:2,
+ fadeOut:E.FADES.some(f=>f[0]===saved.fadeOut)?saved.fadeOut:3,
  bpm:saved.bpm&&typeof saved.bpm==='object'?saved.bpm:{}
 };
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(cfg))}catch{}};
 const bpmOf=k=>{const v=Number(cfg.bpm[k]);return v>=60&&v<=180?v:(E.R[k]?.bpm||E.SAMPLES[k]?.bpm||120)};
 const choices=['lukthung',...Object.keys(E.SAMPLES)];
-const sampleCache=new Map();
-function sampleUrl(id){
- const files=E.SAMPLES[id].files;
- if(files.length===1)return Promise.resolve(files[0]);
- if(!sampleCache.has(id))sampleCache.set(id,Promise.all(files.map(async file=>{
-  const response=await fetch(file);if(!response.ok)throw Error('audio '+response.status);
-  return response.arrayBuffer();
- })).then(parts=>URL.createObjectURL(new Blob(parts,{type:'audio/mp4'}))).catch(error=>{sampleCache.delete(id);throw error}));
- return sampleCache.get(id);
-}
 
 /* ---------- Audio ---------- */
 let ctx=null,master=null;
@@ -32,82 +24,129 @@ const level=()=>(cfg.volume/100)**1.5*1.1;
 // Browsers only allow sound after a tap, so this runs from taps (and once from the first tap on the page).
 function wake(){try{if(!ctx){ctx=new (window.AudioContext||window.webkitAudioContext)();master=E.output(ctx,level());ctx.onstatechange=draw}if(ctx.state!=='running')ctx.resume().catch(()=>{});return true}catch{return false}}
 
+/* ---------- Recorded rhythms ----------
+   A few <audio> elements used in turn. The file streams, so it starts within a moment and only the part heard is downloaded. */
+const tapes=[];
+function idleTape(id){
+ let t=tapes.find(t=>!t.owner&&t.id===id)||tapes.find(t=>!t.owner);
+ if(!t&&tapes.length<3){
+  t={el:new Audio(),id:null,owner:null,node:null};t.el.preload='auto';tapes.push(t);const own=t;
+  own.el.addEventListener('ended',()=>{if(own.owner){own.el.currentTime=E.SAMPLES[own.id].start;own.el.play().catch(()=>{})}});
+ }
+ return t||tapes[0];
+}
+// Load the file and stand at its first sound (the recordings open with up to 2 s of silence).
+function cue(t,id){
+ const {file,start}=E.SAMPLES[id];
+ if(t.id!==id||t.el.error){t.id=id;t.el.src=file}
+ if(Math.abs(t.el.currentTime-start)>.05)t.el.currentTime=start;
+ return t;
+}
+
 /* ---------- Rhythm run ----------
-   run.then: 'next' = go to the next song, 'resume' = continue the paused song, null = nothing waits. */
-let run=null,lastRandom='',sampleError='';
+   run.then: 'next' = go to the next song, 'resume' = continue the paused song, null = nothing waits.
+   Sound path: bus (fade in / fade out) → out (loudness of this rhythm, quick stop) → master (volume). */
+let run=null,lastRandom='',upcoming=null,sampleError='';
+// Fades share the chosen length when they do not both fit in it.
+function fades(r){const k=r.then&&cfg.seconds?Math.min(1,cfg.seconds/((cfg.fadeIn+cfg.fadeOut)||1)):1;return [cfg.fadeIn*k,cfg.fadeOut*k]}
+function begin(id,then,go,note=''){
+ if(run)silence();
+ sampleError=note;
+ const bus=ctx.createGain(),out=ctx.createGain(),sample=E.SAMPLES[id];
+ bus.gain.value=0;out.gain.value=sample?.level||1;bus.connect(out).connect(master);
+ const r=run={id,then,go,bus,out,next:0,step:0,bar:0,loading:!!sample,endAt:0,limit:0,finishAt:0};
+ if(!sample){started(r);return}
+ r.loadTimer=setTimeout(()=>sampleFailed(r),10000);draw();
+ const t=r.tape=idleTape(id);t.owner=r;
+ try{
+  cue(t,id);t.node||=ctx.createMediaElementSource(t.el);t.node.disconnect();t.node.connect(bus);
+  t.el.play().then(()=>{if(run===r)started(r)},()=>sampleFailed(r));
+ }catch{sampleFailed(r)}
+}
+function started(r){
+ clearTimeout(r.loadTimer);r.loading=false;
+ const t=ctx.currentTime+.03,rise=fades(r)[0],g=r.bus.gain;
+ r.next=t+.05;r.risen=t+rise;
+ if(r.then&&cfg.seconds){r.endAt=t+cfg.seconds;r.limit=Date.now()+(cfg.seconds+8)*1000}
+ g.setValueAtTime(rise?0:1,t);if(rise)g.linearRampToValueAtTime(1,r.risen);
+ r.timer=setInterval(pump,25);pump();draw();
+}
+// The next song must never wait for a file that does not open: use the built-in rhythm instead.
 function sampleFailed(r){
  if(run!==r)return;
- const next=r.then==='next'?r.go:null,resume=r.then==='resume';
- silence();sampleError='เปิดเสียงจังหวะไม่ได้ · แตะอีกครั้ง';draw();
- if(next)next();else if(resume)window.MusicPlayback.play();
+ if(r.then==='next'){begin('lukthung','next',r.go,'เปิดไฟล์เสียงไม่ได้ · ใช้ลูกทุ่งช้าแทน');return}
+ const resume=r.then==='resume';silence();sampleError='เปิดเสียงจังหวะไม่ได้ · แตะอีกครั้ง';draw();
+ if(resume)window.MusicPlayback.play();
 }
-function begin(id,then,go){
- if(run)silence();
- sampleError='';
- const bus=ctx.createGain();bus.gain.value=E.SAMPLES[id]?.level||1;bus.connect(master);
- const sample=!!E.SAMPLES[id];
- run={id,then,go,bus,next:ctx.currentTime+.08,step:0,bar:0,fill:false,filling:false,ending:false,finishAt:0,
-  loading:sample,endAt:!sample&&then&&cfg.seconds?ctx.currentTime+cfg.seconds:0,
-  limit:!sample&&then&&cfg.seconds?Date.now()+(cfg.seconds+8)*1000:0};
- const r=run;
- if(!sample){r.timer=setInterval(pump,25);pump();draw();return}
- r.loadTimer=setTimeout(()=>sampleFailed(r),30000);draw();
- sampleUrl(id).then(url=>{
-  if(run!==r)return;
-  const audio=new Audio(url);audio.preload='auto';audio.loop=true;
-  const source=ctx.createMediaElementSource(audio);source.connect(bus);
-  r.sample=audio;r.sampleSource=source;
-  return audio.play().then(()=>{
-   if(run!==r){audio.pause();source.disconnect();return}
-   clearTimeout(r.loadTimer);r.loading=false;r.next=ctx.currentTime+.08;
-   r.endAt=then&&cfg.seconds?ctx.currentTime+cfg.seconds:0;
-   r.limit=then&&cfg.seconds?Date.now()+(cfg.seconds+8)*1000:0;
-   r.timer=setInterval(pump,25);pump();draw();
-  });
- }).catch(()=>sampleFailed(r));
+function fadeOut(r,start,end){
+ const now=ctx.currentTime,g=r.bus.gain;
+ if(start>now&&start>=r.risen-.01)g.setValueAtTime(1,start);
+ else{const v=g.value;g.cancelScheduledValues(now);g.setValueAtTime(v,now)}
+ g.linearRampToValueAtTime(0,end);
+ r.ending=true;r.finishAt=end;r.finishWall=Date.now()+(end-now)*1000+1500;
 }
-function silence(){const r=run;if(!r)return;run=null;clearInterval(r.timer);clearTimeout(r.loadTimer);r.bus.gain.setTargetAtTime(0,ctx.currentTime,.03);setTimeout(()=>{r.sample?.pause();r.sampleSource?.disconnect();r.bus.disconnect()},300);draw()}
+// ring = let the last drum hit fade by itself.
+function drop(r,ring){
+ clearInterval(r.timer);clearTimeout(r.loadTimer);
+ if(!ring)for(const n of [r.out,r.fx])n?.gain.setTargetAtTime(0,ctx.currentTime,.03);
+ setTimeout(()=>{
+  if(r.tape?.owner===r){r.tape.el.pause();r.tape.node?.disconnect();r.tape.owner=null}
+  r.bus.disconnect();r.out.disconnect();r.fx?.disconnect();
+ },ring?2500:300);
+}
+function silence(){const r=run;if(!r)return;run=null;drop(r);draw()}
 function finish(){
- const r=run;if(!r)return;run=null;clearInterval(r.timer);clearTimeout(r.loadTimer);r.sample?.pause();r.sampleSource?.disconnect();setTimeout(()=>r.bus.disconnect(),2500);
+ const r=run;if(!r)return;run=null;drop(r,r.closed);
  // Hiding the video means "no music now", so do not bring it back.
  if(r.then&&!window.MusicPlayback.state().videoHidden){if(r.then==='next')r.go();else window.MusicPlayback.play()}
  draw();
 }
 function pump(){
  const r=run;if(!r)return;
- if(r.finishAt){if(ctx.currentTime>=r.finishAt||Date.now()>r.finishWall)finish();return}
- if(r.limit&&Date.now()>r.limit){finish();return}
+ if(r.finishAt?ctx.currentTime>=r.finishAt||Date.now()>r.finishWall:r.limit&&Date.now()>r.limit){finish();return}
  if(ctx.state!=='running')return;
  // Hidden pages get slow timers, so schedule further ahead there.
- const ahead=document.hidden?1.6:.15;
+ const ahead=document.hidden?1.6:.15,sample=!!E.SAMPLES[r.id];
+ if(r.endAt&&!r.ending){
+  const fall=Math.max(fades(r)[1],sample?.06:0);
+  if(fall&&ctx.currentTime+ahead>=r.endAt-fall)fadeOut(r,r.endAt-fall,r.endAt);
+ }
+ if(sample||r.closed)return;
  if(r.next<ctx.currentTime)r.next=ctx.currentTime+.03;
  while(r.next<ctx.currentTime+ahead){
   const sd=60/bpmOf(r.id)/4;
   if(r.step===0){
-   if(r.ending&&r.filling){E.crash(ctx,r.bus,r.next);r.finishAt=r.next;r.finishWall=Date.now()+(r.next-ctx.currentTime)*1000+1500;return}
+   // Without a fade-out the built-in rhythm ends with a drum fill and a cymbal.
+   if(r.ending&&!r.finishAt&&r.filling){E.crash(ctx,r.bus,r.next);r.closed=true;r.finishAt=r.next;r.finishWall=Date.now()+(r.next-ctx.currentTime)*1000+1500;return}
    if(r.filling){r.filling=false;E.crash(ctx,r.bus,r.next)}
-   if(r.switchTo){r.id=r.switchTo;r.switchTo=null;r.bar=0;draw()}
-   if(r.endAt&&r.next+sd*16>=r.endAt-sd*8)r.ending=true;
-   if(r.fill||r.ending){r.fill=false;r.filling=true;E.fill(ctx,r.bus,r.next,sd)}
+   if(r.endAt&&!r.ending&&!cfg.fadeOut&&r.next+sd*16>=r.endAt-sd*8)r.ending=true;
+   if(r.fill||(r.ending&&!r.finishAt)){r.fill=false;r.filling=true;E.fill(ctx,r.bus,r.next,sd)}
   }
-  if(!r.filling&&!E.SAMPLES[r.id])E.step(ctx,r.bus,r.id,r.bar,r.step,r.next);
+  if(!r.filling)E.step(ctx,r.bus,r.id,r.bar,r.step,r.next);
   r.next+=sd;if(++r.step===16){r.step=0;r.bar++}
  }
 }
 
 /* ---------- Links to the player ---------- */
 const songBusy=()=>['playing','buffering','loading'].includes(window.MusicPlayback.state().state);
-function pick(){if(!cfg.random)return cfg.rhythm;const all=choices.filter(k=>k!==lastRandom);return lastRandom=all[Math.floor(Math.random()*all.length)]}
+// The rhythm of the next gap is chosen early, so its file is ready when the song ends.
+function pick(){
+ if(!cfg.random)return cfg.rhythm;
+ if(!upcoming){const all=choices.filter(k=>k!==lastRandom);upcoming=all[Math.floor(Math.random()*all.length)]}
+ return upcoming;
+}
+function prepare(){if(!cfg.gap||run)return;const id=pick();if(E.SAMPLES[id])cue(idleTape(id),id)}
 // Called by index.html when a song ends. true = this screen will call go() itself.
 window.MusicBetweenSongs=go=>{
  if(!cfg.gap||!ctx||ctx.state!=='running')return false;
- begin(pick(),'next',go);return true;
+ const id=pick();lastRandom=id;upcoming=null;begin(id,'next',go);return true;
 };
-window.addEventListener('music-song-start',silence);
+window.addEventListener('music-song-start',()=>{silence();prepare()});
 window.addEventListener('music-profile-changed',silence);
 window.addEventListener('music-player-state',e=>{
- // Our own pause reports 'paused', and a gap starts at 'ended'. Anything else is the person or the song.
- if(run&&!['paused','ended'].includes(e.detail.state)&&!(run.then===null&&['idle','stopped','error'].includes(e.detail.state)))silence();
+ // A gap waits at 'ended' and our own pause reports 'paused'. Anything else is the person or the song.
+ const fits={next:['ended'],resume:['paused'],null:['paused','ended','idle','stopped','error']};
+ if(run&&!fits[run.then].includes(e.detail.state))silence();
  draw();
 });
 
@@ -116,8 +155,7 @@ function tapRhythm(id){
  if(!wake())return;
  cfg.rhythm=id;save();
  if(run){
-  if((run.switchTo||run.id)!==id&&(E.SAMPLES[id]||E.SAMPLES[run.id])){const then=run.then,go=run.go;silence();begin(id,then,go);return}
-  if((run.switchTo||run.id)!==id){run.switchTo=id===run.id?null:id;draw();return}
+  if(run.id!==id){begin(id,run.then,run.go);return}
   if(!run.then){silence();return}
   return;
  }
@@ -127,24 +165,31 @@ function tapRhythm(id){
 function tapEffect(id){
  if(!wake())return;
  if(id!=='fill'){E.effects[id](ctx,master,ctx.currentTime+.02);return}
- if(run){run.fill=true;return}
- const sd=60/bpmOf(cfg.rhythm)/4,t=ctx.currentTime+.03;E.fill(ctx,master,t,sd);E.crash(ctx,master,t+sd*16);
+ if(run&&!E.SAMPLES[run.id]){run.fill=true;return}
+ // Over a recording the fill stops together with it, so it never runs into the next song.
+ let to=master;if(run){to=run.fx;if(!to){to=run.fx=ctx.createGain();to.connect(master)}}
+ const sd=60/bpmOf(cfg.rhythm)/4,t=ctx.currentTime+.03;E.fill(ctx,to,t,sd);E.crash(ctx,to,t+sd*16);
 }
-const current=()=>run?run.switchTo||run.id:cfg.rhythm;
+const current=()=>run?run.id:cfg.rhythm;
 const actions={
  wake,tap:id=>{if(choices.includes(id))tapRhythm(id)},effect:id=>{if(id==='fill'||Object.hasOwn(E.effects,id))tapEffect(id)},
- gap:v=>{wake();cfg.gap=!!v},random:v=>{cfg.random=!!v},
- seconds:v=>{if(!E.LENGTHS.some(l=>l[0]===v))return;cfg.seconds=v;if(run?.then&&!run.ending){run.endAt=v?ctx.currentTime+v:0;run.limit=v?Date.now()+(v+8)*1000:0}},
+ gap:v=>{wake();cfg.gap=!!v;prepare()},random:v=>{cfg.random=!!v;upcoming=null;prepare()},
+ fadeIn:v=>{if(E.FADES.some(f=>f[0]===v))cfg.fadeIn=v},fadeOut:v=>{if(E.FADES.some(f=>f[0]===v))cfg.fadeOut=v},
+ seconds:v=>{if(!E.LENGTHS.some(l=>l[0]===v))return;cfg.seconds=v;if(run?.then&&!run.ending&&!run.loading){run.endAt=v?ctx.currentTime+v:0;run.limit=v?Date.now()+(v+8)*1000:0}},
  volume:v=>{if(!Number.isFinite(v))return;cfg.volume=Math.min(100,Math.max(0,Math.round(v)));if(master)master.gain.value=level()},
  bpm:v=>{if(!Number.isFinite(v)||E.SAMPLES[current()])return;if(v)cfg.bpm[current()]=Math.round(Math.min(180,Math.max(60,v)));else delete cfg.bpm[current()]}, // 0 = original speed
- go:()=>{if(run?.then)finish()},stop:silence
+ // A timed rhythm stops at once. One without a time has no other ending, so it fades out first; a second press skips that.
+ go:()=>{
+  const r=run;if(!r?.then)return;
+  if(cfg.fadeOut&&!cfg.seconds&&!r.loading&&!r.ending&&ctx.state==='running'){fadeOut(r,ctx.currentTime,ctx.currentTime+cfg.fadeOut);r.endAt=r.finishAt}else finish();
+ },stop:silence
 };
-const state=()=>({on:run?current():null,then:run?.then||null,left:run?.endAt?Math.max(.1,run.endAt-ctx.currentTime):0,chosen:cfg.rhythm,gap:cfg.gap,seconds:cfg.seconds,random:cfg.random,volume:cfg.volume,bpm:bpmOf(current()),audio:ctx?.state==='running',loading:!!run?.loading,error:sampleError});
+const state=()=>({on:run?current():null,then:run?.then||null,left:run?.endAt?Math.max(.1,run.endAt-ctx.currentTime):0,chosen:cfg.rhythm,gap:cfg.gap,seconds:cfg.seconds,random:cfg.random,volume:cfg.volume,fadeIn:cfg.fadeIn,fadeOut:cfg.fadeOut,bpm:bpmOf(current()),audio:ctx?.state==='running',loading:!!run?.loading,error:sampleError});
 function draw(){window.dispatchEvent(new CustomEvent('music-rhythm-state',{detail:state()}))}
 window.MusicRhythm=Object.freeze({state,
  do(action,value){if(!Object.hasOwn(actions,action)||document.documentElement.classList.contains('pin-locked'))return;actions[action](value);if(action!=='wake')save();draw()},
 });
-if(cfg.gap&&E.SAMPLES[cfg.rhythm])sampleUrl(cfg.rhythm).catch(()=>{});
+prepare();
 const trial=new URLSearchParams(location.search).get('rhythm')==='1';
 // Sound can start only after a tap on this device, and phones may suspend it again.
 document.addEventListener('pointerdown',()=>{if(ctx?.state!=='running')wake()},true);
