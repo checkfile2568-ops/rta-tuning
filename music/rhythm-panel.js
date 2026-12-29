@@ -1,4 +1,4 @@
-/* Rhythm player. Loaded by index.html?rhythm=1 (shows the buttons on this page) or by remote-host.js (buttons on the phone).
+/* Rhythm player. Loaded by rhythm-tab.js (the จังหวะ tab and the phone remote) or by index.html?rhythm=1 (buttons above the player).
    Everything goes through MusicRhythm.do(action, value) and MusicRhythm.state(); changes fire 'music-rhythm-state'.
    A rhythm never plays on top of a song: a pad pauses the song first, and any song start stops the rhythm.
    YouTube audio is not read, mixed or changed; this file only calls play/pause and waits between songs. */
@@ -70,7 +70,7 @@ function pick(){
 }
 // Called by index.html when a song ends. true = this screen will call go() itself.
 window.MusicBetweenSongs=go=>{
- if(!enabled||!cfg.gap||!ctx||ctx.state!=='running')return false;
+ if(!cfg.gap||!ctx||ctx.state!=='running')return false;
  begin(pick(),'next',go);return true;
 };
 window.addEventListener('music-song-start',silence);
@@ -108,17 +108,14 @@ const actions={
  bpm:v=>{if(!Number.isFinite(v))return;if(v)cfg.bpm[current()]=Math.round(Math.min(180,Math.max(60,v)));else delete cfg.bpm[current()]}, // 0 = original speed
  go:()=>{if(run?.then)finish()},stop:silence
 };
-let enabled=false;
 const state=()=>({on:run?current():null,then:run?.then||null,left:run?.endAt?Math.max(.1,run.endAt-ctx.currentTime):0,chosen:cfg.rhythm,gap:cfg.gap,seconds:cfg.seconds,random:cfg.random,volume:cfg.volume,bpm:bpmOf(current()),audio:ctx?.state==='running'});
 function draw(){window.dispatchEvent(new CustomEvent('music-rhythm-state',{detail:state()}))}
 window.MusicRhythm=Object.freeze({state,
  do(action,value){if(!Object.hasOwn(actions,action)||document.documentElement.classList.contains('pin-locked'))return;actions[action](value);if(action!=='wake')save();draw()},
- // Off = no rhythm between songs. The remote turns this on while it is in use.
- enable(on){enabled=!!on||trial;if(!enabled)silence()}
 });
-const trial=new URLSearchParams(location.search).get('rhythm')==='1';enabled=trial;
+const trial=new URLSearchParams(location.search).get('rhythm')==='1';
 // Sound can start only after a tap on this device, and phones may suspend it again.
-document.addEventListener('pointerdown',()=>{if(enabled&&ctx?.state!=='running')wake()},true);
+document.addEventListener('pointerdown',()=>{if(ctx?.state!=='running')wake()},true);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&run&&ctx.state!=='running')ctx.resume().catch(()=>{})});
 
 /* ---------- Buttons on this page (trial address only) ---------- */
