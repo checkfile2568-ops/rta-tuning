@@ -7,7 +7,7 @@ const KEY='music-rhythm-panel-v1',E=window.RhythmEngine;
 const saved=(()=>{try{return JSON.parse(localStorage.getItem(KEY))||{}}catch{return {}}})();
 const cfg={
  gap:saved.gap===true,random:saved.random===true,open:saved.open!==false,
- rhythm:E.R[saved.rhythm]?saved.rhythm:'samcha',
+ rhythm:'lukthung',
  seconds:E.LENGTHS.some(l=>l[0]===saved.seconds)?saved.seconds:15,
  volume:Number.isFinite(saved.volume)?Math.min(100,Math.max(0,saved.volume)):75,
  bpm:saved.bpm&&typeof saved.bpm==='object'?saved.bpm:{}
@@ -23,7 +23,7 @@ function wake(){try{if(!ctx){ctx=new (window.AudioContext||window.webkitAudioCon
 
 /* ---------- Rhythm run ----------
    run.then: 'next' = go to the next song, 'resume' = continue the paused song, null = nothing waits. */
-let run=null,lastRandom='';
+let run=null;
 function begin(id,then,go){
  if(run)silence();
  const bus=ctx.createGain();bus.connect(master);
@@ -64,10 +64,7 @@ function pump(){
 
 /* ---------- Links to the player ---------- */
 const songBusy=()=>['playing','buffering','loading'].includes(window.MusicPlayback.state().state);
-function pick(){
- if(!cfg.random)return cfg.rhythm;
- const all=Object.keys(E.R).filter(k=>k!==lastRandom);return lastRandom=all[Math.floor(Math.random()*all.length)];
-}
+function pick(){return cfg.rhythm}
 // Called by index.html when a song ends. true = this screen will call go() itself.
 window.MusicBetweenSongs=go=>{
  if(!cfg.gap||!ctx||ctx.state!=='running')return false;
