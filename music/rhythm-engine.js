@@ -24,6 +24,12 @@ const R={
   {kick:S('x.......x.o.....'),snare:S('....o.......o...'),shaker:S('x.o-o.o.x.o-o.o.'),conga:[[0,'m',.5],[4,'s',.7],[6,'m',.4],[8,'m',.5],[12,'o',.9],[14,'o',.7]],ching:[[8,'ching',.4]],bass:[[0,48,1],[6,48,.5],[8,55,.8],[12,52,.8]]},
   {kick:S('x.......x.o.....'),snare:S('....o.......o...'),shaker:S('x.o-o.o.x.o-o.o.'),conga:[[0,'m',.5],[4,'s',.7],[6,'m',.4],[8,'l',.7],[12,'o',.9],[14,'o',.7]],ching:[[8,'ching',.4]],bass:[[0,45,1],[6,45,.5],[8,43,.8],[12,47,.8]]}]}
 };
+const SAMPLES={
+ newrhythm:{name:'จังหวะใหม่',color:'#294a79',bpm:120,level:.95,files:['rhythm-audio/new-rhythm.m4a']},
+ lumzing:{name:'ลำซิ่ง',color:'#a33750',bpm:120,level:1.8,files:['rhythm-audio/lum-zing.m4a']},
+ ramwongfile:{name:'รำวง',color:'#947027',bpm:100,level:.5,files:['rhythm-audio/ramwong.part-00','rhythm-audio/ramwong.part-01','rhythm-audio/ramwong.part-02']},
+ laehae:{name:'ลายแห่',color:'#236f72',bpm:120,level:.5,files:['rhythm-audio/lae-hae.part-00','rhythm-audio/lae-hae.part-01','rhythm-audio/lae-hae.part-02','rhythm-audio/lae-hae.part-03','rhythm-audio/lae-hae.part-04']}
+};
 const nb=new WeakMap();
 const noise=c=>{let b=nb.get(c);if(!b){b=c.createBuffer(1,c.sampleRate*2,c.sampleRate);const d=b.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;nb.set(c,b)}return b};
 const hz=m=>440*2**((m-69)/12);
@@ -62,7 +68,16 @@ const effects={
  chap:(c,o,t)=>{nz(c,fl(c,env(c,o,t,.32,.002,1.3),'highpass',4200),t,1.3);metal(c,o,t,.05,[3170,4410,6230],.9)},
  clap:(c,o,t)=>{for(let i=0;i<90;i++){const x=Math.random(),u=t+x*2.4;nz(c,fl(c,env(c,o,u,(.25+Math.random()*.5)*Math.min(1,x*8)*(1-x)**.7,.002,.05),'bandpass',900+Math.random()*1700,1.3),u,.05)}},
  // A small crowd: detuned voices through two vowel bands.
- hey:(c,o,t)=>{const g=env(c,o,t,.5,.03,.42),a=fl(c,g,'bandpass',620,3),b=fl(c,g,'bandpass',1850,5);for(const f of [165,196,233,262,311,349]){const k=f*(.98+Math.random()*.04);for(const v of [a,b])os(c,v,'sawtooth',k*.9,t,.48,k*1.12,.1)}nz(c,fl(c,env(c,o,t,.12,.02,.3),'bandpass',1700,.8),t,.32)},
+ hey:(c,o,t)=>{ // Short layered crowd shout, with a crisp "ฮ" onset and changing "เอ" formants.
+  for(let i=0;i<7;i++){
+   const start=t+i*.011+Math.random()*.018,dur=.38+Math.random()*.13,f=145+Math.random()*100;
+   const voice=env(c,o,start,.075,.022,dur),lo=fl(c,voice,'bandpass',520,1.4),hi=fl(c,voice,'bandpass',1850,2.2);
+   lo.frequency.setValueAtTime(510,start);lo.frequency.linearRampToValueAtTime(730,start+.19);
+   hi.frequency.setValueAtTime(1950,start);hi.frequency.linearRampToValueAtTime(1450,start+.2);
+   for(const band of [lo,hi])os(c,band,'sawtooth',f,start,dur,f*1.12,.22);
+  }
+  nz(c,fl(c,env(c,o,t,.07,.006,.1),'bandpass',1800,.8),t,.12)
+ },
  horn:(c,o,t)=>[[0,.13],[.19,.13],[.38,.7]].forEach(([d,l])=>{const g=env(c,o,t+d,.2,.01,l),f=fl(c,g,'lowpass',2600,1);[466,587,698].forEach(h=>os(c,f,'sawtooth',h,t+d,l))}),
  laser:(c,o,t)=>[0,.13,.26].forEach(d=>slide(c,o,'square',2400,t+d,.12,220,.3,.002)),
  rocket:(c,o,t)=>{slide(c,o,'sine',700,t,.8,2600,.1,.05);nz(c,fl(c,env(c,o,t,.06,.1,.7),'bandpass',3000,2),t,.8);const b=t+.95;slide(c,o,'sine',130,b,.7,34,.8,.002);nz(c,fl(c,env(c,o,b,.4,.002,.8),'lowpass',900),b,.8);nz(c,fl(c,env(c,o,b+.08,.12,.01,1.1),'highpass',5000),b+.08,1.1)}
@@ -70,5 +85,5 @@ const effects={
 const EFFECT_NAMES=[['ching','ฉิ่ง'],['chap','ฉาบ'],['clap','ปรบมือ'],['hey','เฮ!'],['horn','แตร'],['laser','เลเซอร์'],['rocket','จรวด'],['fill','ลูกส่ง']];
 // Seconds a rhythm plays before the music continues; 0 = until someone presses the button.
 const LENGTHS=[[8,'8 วินาที'],[15,'15 วินาที'],[30,'30 วินาที'],[60,'1 นาที'],[120,'2 นาที'],[180,'3 นาที'],[300,'5 นาที'],[0,'จนกว่าจะกดเล่นต่อ']];
-return {R,step,fill,crash,output,effects,EFFECT_NAMES,LENGTHS};
+return {R,SAMPLES,step,fill,crash,output,effects,EFFECT_NAMES,LENGTHS};
 })();

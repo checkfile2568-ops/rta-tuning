@@ -4,7 +4,7 @@ const $=id=>document.getElementById(id),M=window.MusicRemoteLink,pair=M.parse(lo
 let box=null,ref=null,online=false,host=false,last=0,songsAt=0,state=null,songs=[],held=0;
 const send=async(action,value)=>{if(!host||!online)return;try{await ref.child('cmd').push(await box.seal('cmd',{action,value}))}catch{$('link').textContent='ส่งไม่สำเร็จ กรุณาลองใหม่'}};
 const drawRhythm=window.RhythmView($('rpBody'),(action,value)=>send('rhythm',[action,value]));
-drawRhythm({on:null,then:null,left:0,chosen:'samcha',gap:false,seconds:15,random:false,volume:75,bpm:window.RhythmEngine.R.samcha.bpm});
+drawRhythm({on:null,then:null,left:0,chosen:'lukthung',gap:false,seconds:15,random:false,volume:75,bpm:window.RhythmEngine.R.lukthung.bpm});
 function connection(){
  const ready=online&&host;$('main').classList.toggle('off',!ready);$('player').inert=$('rhythmPanel').inert=$('songs').inert=!ready;
  $('link').textContent=!pair?'ลิงก์ไม่ครบ':!online?'กำลังเชื่อมต่อ…':host?'เชื่อมต่อแล้ว':'ไม่พบจอหลัก';$('link').classList.toggle('ok',ready);
