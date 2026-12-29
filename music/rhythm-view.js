@@ -12,7 +12,7 @@ root.innerHTML='<div class="rp-gap"><button type="button" id="rpGap" role="switc
  '<div class="rp-tempo"><button type="button" id="rpSlow" aria-label="ช้าลง">−</button><output id="rpBpm"></output><button type="button" id="rpFast" aria-label="เร็วขึ้น">+</button><button type="button" id="rpTap">เคาะจังหวะ</button><button type="button" id="rpReset">ค่าเดิม</button></div>'+
  '<label class="rp-field"><span>ความดังจังหวะ</span><input type="range" id="rpVolume" min="0" max="100"></label>'+
  '<label class="rp-check"><input type="checkbox" id="rpRandom"><span>สุ่มจังหวะใหม่ทุกครั้งที่คั่นเพลง</span></label></details>';
-for(const [id,r] of Object.entries(E.R)){const b=document.createElement('button');b.type='button';b.className='rp-rhythm';b.dataset.id=id;b.style.setProperty('--pad',r.color);b.textContent=r.name;b.onclick=()=>send('tap',id);$('#rpRhythms').append(b)}
+for(const [id,r] of Object.entries(E.R).filter(([id])=>id==='lukthung')){const b=document.createElement('button');b.type='button';b.className='rp-rhythm';b.dataset.id=id;b.style.setProperty('--pad',r.color);b.textContent=r.name;b.onclick=()=>send('tap',id);$('#rpRhythms').append(b)}
 for(const [id,name] of E.EFFECT_NAMES){const b=document.createElement('button');b.type='button';b.dataset.fx=id;b.textContent=name;b.onclick=()=>send('effect',id);$('#rpFx').append(b)}
 for(const [v,t] of E.LENGTHS){const o=document.createElement('option');o.value=v;o.textContent=t;$('#rpSeconds').append(o)}
 $('#rpGap').onclick=()=>send('gap',!state?.gap);
