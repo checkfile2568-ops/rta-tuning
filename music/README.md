@@ -134,12 +134,11 @@ The welcome screen is shown in every browser with, in order: **เข้าร�
 - Header ⋯ menu: idle limit of 1/3/6/12/24 hours, saved per browser in `music-idle-hours-v1` (default 6).
 - Limitation unchanged: a browser that is lost, cleared or never reopened can only be released by the service. The service source is not in this repository.
 
-## Opens without a code (2026-12-27)
+## PIN required again (2026-12-29)
 
-- Default for a browser that has not signed in: the page opens straight into a library stored only in that browser (`music-guest-library-v1`), started from `playlist-newyear-thai-intl-20261225.json`. It uses no account and no device slot.
-- The PIN library is unchanged: header ⋯ → **เข้าคลังด้วยรหัส**. After a successful PIN login that browser shows the PIN screen first again (`music-entry-mode-v1`); **เข้าใช้ทันที ไม่ต้องใส่รหัส** switches back.
-- In-page YouTube search still needs a browser registered with a PIN (service rule). Without it the page offers the YouTube results link; paste the link to add a song.
-- The two libraries are not merged automatically. Use ⇩ ข้อมูล → export/import JSON.
+- The page shows no songs until a PIN sign-in. The no-code library from 2026-12-27 was removed (it opened with 23 starter songs, which looked like a library without a code).
+- Songs someone added without a code are not deleted: they stay in that browser under `music-guest-library-v1`, but the page no longer reads them.
+- `playlist-newyear-thai-intl-20261225.json` stays as a file for ⇩ ข้อมูล → import.
 
 ## Rhythm control screen — trial (2026-12-28)
 
