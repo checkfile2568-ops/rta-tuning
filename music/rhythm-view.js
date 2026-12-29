@@ -14,6 +14,7 @@ root.innerHTML='<div class="rp-gap"><button type="button" id="rpGap" role="switc
  '<label class="rp-check"><input type="checkbox" id="rpRandom"><span>สุ่มจังหวะใหม่ทุกครั้งที่คั่นเพลง</span></label></details>';
 for(const [id,r] of Object.entries(E.R).filter(([id])=>id==='lukthung')){const b=document.createElement('button');b.type='button';b.className='rp-rhythm';b.dataset.id=id;b.style.setProperty('--pad',r.color);b.textContent=r.name;b.onclick=()=>send('tap',id);$('#rpRhythms').append(b)}
 for(const [id,name] of E.EFFECT_NAMES){const b=document.createElement('button');b.type='button';b.dataset.fx=id;b.textContent=name;b.onclick=()=>send('effect',id);$('#rpFx').append(b)}
+$('#rpRandom').closest('label').style.display='none';
 for(const [v,t] of E.LENGTHS){const o=document.createElement('option');o.value=v;o.textContent=t;$('#rpSeconds').append(o)}
 $('#rpGap').onclick=()=>send('gap',!state?.gap);
 $('#rpSeconds').onchange=e=>send('seconds',Number(e.target.value));
