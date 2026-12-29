@@ -12,9 +12,8 @@ root.innerHTML='<div class="rp-gap"><button type="button" id="rpGap" role="switc
  '<div class="rp-tempo"><button type="button" id="rpSlow" aria-label="ช้าลง">−</button><output id="rpBpm"></output><button type="button" id="rpFast" aria-label="เร็วขึ้น">+</button><button type="button" id="rpTap">เคาะจังหวะ</button><button type="button" id="rpReset">ค่าเดิม</button></div>'+
  '<label class="rp-field"><span>ความดังจังหวะ</span><input type="range" id="rpVolume" min="0" max="100"></label>'+
  '<label class="rp-check"><input type="checkbox" id="rpRandom"><span>สุ่มจังหวะใหม่ทุกครั้งที่คั่นเพลง</span></label></details>';
-for(const [id,r] of Object.entries(E.R).filter(([id])=>id==='lukthung')){const b=document.createElement('button');b.type='button';b.className='rp-rhythm';b.dataset.id=id;b.style.setProperty('--pad',r.color);b.textContent=r.name;b.onclick=()=>send('tap',id);$('#rpRhythms').append(b)}
+for(const [id,r] of [['lukthung',E.R.lukthung],...Object.entries(E.SAMPLES)]){const b=document.createElement('button');b.type='button';b.className='rp-rhythm';b.dataset.id=id;b.style.setProperty('--pad',r.color);b.textContent=r.name;b.onclick=()=>send('tap',id);$('#rpRhythms').append(b)}
 for(const [id,name] of E.EFFECT_NAMES){const b=document.createElement('button');b.type='button';b.dataset.fx=id;b.textContent=name;b.onclick=()=>send('effect',id);$('#rpFx').append(b)}
-$('#rpRandom').closest('label').style.display='none';
 for(const [v,t] of E.LENGTHS){const o=document.createElement('option');o.value=v;o.textContent=t;$('#rpSeconds').append(o)}
 $('#rpGap').onclick=()=>send('gap',!state?.gap);
 $('#rpSeconds').onchange=e=>send('seconds',Number(e.target.value));
@@ -43,12 +42,14 @@ return next=>{
  $('#rpGap').setAttribute('aria-checked',String(state.gap));$('#rpSeconds').value=state.seconds;$('#rpRandom').checked=state.random;
  if(Date.now()>volumeHeld)$('#rpVolume').value=state.volume;
  for(const b of $('#rpRhythms').children){b.setAttribute('aria-pressed',String(b.dataset.id===state.on));b.classList.toggle('is-chosen',!state.on&&!state.random&&b.dataset.id===state.chosen)}
- const name=k=>E.R[k]?.name||'';
- $('#rpBpm').textContent=name(state.on||state.chosen)+' '+state.bpm+' BPM';
+ const name=k=>E.R[k]?.name||E.SAMPLES[k]?.name||'';
+ const recorded=!!E.SAMPLES[state.on||state.chosen];
+ $('#rpBpm').textContent=name(state.on||state.chosen)+(recorded?' · เสียงต้นฉบับ':' '+state.bpm+' BPM');
+ for(const id of ['rpSlow','rpFast','rpTap','rpReset'])$('#'+id).disabled=recorded;
  // Always in place (disabled when idle) so the pads never move under a finger.
  $('#rpStop').disabled=!state.on;$('#rpGo').disabled=!state.then;
- const text=state.on?name(state.on)+(state.then==='next'?' · แล้วขึ้นเพลงใหม่':state.then==='resume'?' · พักเพลงไว้ แล้วเล่นต่อ':' · แตะซ้ำเพื่อหยุด')
-  :state.gap?'เพลงจบแล้วจะคั่นด้วย'+(state.random?'จังหวะแบบสุ่ม':' '+name(state.chosen)):'แตะจังหวะเพื่อเริ่ม';
+ const text=state.loading?'กำลังโหลดไฟล์เสียง…':state.error|| (state.on?name(state.on)+(state.then==='next'?' · แล้วขึ้นเพลงใหม่':state.then==='resume'?' · พักเพลงไว้ แล้วเล่นต่อ':' · แตะซ้ำเพื่อหยุด')
+  :state.gap?'เพลงจบแล้วจะคั่นด้วย'+(state.random?'จังหวะแบบสุ่ม':' '+name(state.chosen)):'แตะจังหวะเพื่อเริ่ม');
  if($('#rpStatus').textContent!==text)$('#rpStatus').textContent=text;
  count();
 };
