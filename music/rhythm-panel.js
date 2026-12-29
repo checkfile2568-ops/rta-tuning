@@ -44,7 +44,7 @@ function sampleFailed(r){
 function begin(id,then,go){
  if(run)silence();
  sampleError='';
- const bus=ctx.createGain();bus.connect(master);
+ const bus=ctx.createGain();bus.gain.value=E.SAMPLES[id]?.level||1;bus.connect(master);
  const sample=!!E.SAMPLES[id];
  run={id,then,go,bus,next:ctx.currentTime+.08,step:0,bar:0,fill:false,filling:false,ending:false,finishAt:0,
   loading:sample,endAt:!sample&&then&&cfg.seconds?ctx.currentTime+cfg.seconds:0,
@@ -144,6 +144,7 @@ function draw(){window.dispatchEvent(new CustomEvent('music-rhythm-state',{detai
 window.MusicRhythm=Object.freeze({state,
  do(action,value){if(!Object.hasOwn(actions,action)||document.documentElement.classList.contains('pin-locked'))return;actions[action](value);if(action!=='wake')save();draw()},
 });
+if(cfg.gap&&E.SAMPLES[cfg.rhythm])sampleUrl(cfg.rhythm).catch(()=>{});
 const trial=new URLSearchParams(location.search).get('rhythm')==='1';
 // Sound can start only after a tap on this device, and phones may suspend it again.
 document.addEventListener('pointerdown',()=>{if(ctx?.state!=='running')wake()},true);
