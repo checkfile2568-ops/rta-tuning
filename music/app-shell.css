@@ -61,3 +61,13 @@ html:-webkit-full-screen{min-height:100%;overflow-y:auto}
 #remoteDialog .remote-actions #remoteEnd{color:#a3222c}#remoteDialog .remote-actions #remoteClose{background:#1f5fbf;border-color:#1f5fbf;color:#fff}
 #remoteDialog .remote-actions button:disabled{opacity:.45}
 #remoteDialog .remote-note{margin-top:12px;font-size:14px;color:#4b5a75}
+/* Menu strip: one row that slides sideways when it does not fit; the faded edge shows there is more. */
+#musicWorkPanel .music-menu-tabs{display:flex;overflow-x:auto;overscroll-behavior-x:contain;scrollbar-width:none;margin:-10px -4px;padding:10px 4px;width:auto;--l:0px;--r:0px;-webkit-mask-image:linear-gradient(90deg,transparent,#000 var(--l),#000 calc(100% - var(--r)),transparent);mask-image:linear-gradient(90deg,transparent,#000 var(--l),#000 calc(100% - var(--r)),transparent)}
+#musicWorkPanel .music-menu-tabs::-webkit-scrollbar{display:none}
+#musicWorkPanel .music-menu-tabs.more-left{--l:26px}
+#musicWorkPanel .music-menu-tabs.more-right{--r:26px}
+#musicWorkPanel .music-menu-tab{flex:1 0 auto;padding:9px 15px;white-space:nowrap;overflow-wrap:normal;touch-action:pan-x pan-y}
+@media(hover:hover) and (pointer:fine){#musicWorkPanel .music-menu-tabs{scrollbar-width:thin}#musicWorkPanel .music-menu-tabs::-webkit-scrollbar{display:block;height:6px}}
+#musicRhythmPane{padding:0;border:0;background:none}
+#musicRhythmPane #rhythmPanel{margin:0}
+#rhythmTabNote{margin:0;padding:14px 4px}

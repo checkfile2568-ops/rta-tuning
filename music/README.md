@@ -160,3 +160,9 @@ The welcome screen is shown in every browser with, in order: **เข้าร�
 
 - YouTube sometimes accepts a play command and then sends nothing. `recoverStall()` in `index.html` watches only the start of a song: after 9 s it asks the same player again, after 18 s it rebuilds the player (same song, same second), after about 27 s it shows **YouTube ไม่ตอบสนอง** with **เชื่อมต่อใหม่**.
 - Left alone: buffering in the middle of a song, a slow connection that is still receiving video, and a song the user paused. It never skips to another song.
+
+## Rhythm tab and sliding menu (2026-12-29)
+
+- **🥁 จังหวะ** beside คลังเพลง / Playlist shows the same rhythm buttons on this device, so one device is enough. The phone remote (QR) works as before.
+- `rhythm-tab.js` is the only loader of the rhythm files (`loadMusicRhythm()`); nothing is downloaded until the tab, the remote or a saved **คั่นจังหวะก่อนขึ้นเพลงใหม่** needs it. That switch now belongs to the main page: it stays on after the remote ends and after a reload, until someone turns it off.
+- The menu strip slides sideways when its tabs do not fit.

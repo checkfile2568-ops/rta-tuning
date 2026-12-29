@@ -7,7 +7,7 @@ const loaded=()=>window.MusicRemoteLink&&window.MusicRhythm&&window.qrcode;
 async function load(){
  const add=src=>new Promise((ok,no)=>{const s=document.createElement('script');s.src=src;s.async=false;s.onload=ok;s.onerror=()=>{s.remove();no(Error('โหลดส่วนเชื่อมต่อไม่สำเร็จ กรุณาลองใหม่'))};document.head.append(s)});
  if(!window.MusicRemoteLink)await add('remote-link.js'+V);if(!window.qrcode)await add('../assets/run/qrcode.js');
- if(!window.RhythmEngine)await add('rhythm-engine.js'+V);if(!window.MusicRhythm)await add('rhythm-panel.js'+V);
+ await window.loadMusicRhythm();
 }
 function snapshot(){
  const s=window.MusicPlayback.state(),now=window.MusicLibraryView.current();
@@ -47,11 +47,11 @@ async function start(){
  l.ref.child('cmd').on('child_added',s=>{const v=s.val();s.ref.remove().catch(()=>{});l.queue=l.queue.then(()=>receive(l,v))});
  l.ref.child('phones').on('value',s=>{const n=s.numChildren(),first=n>0&&!l.phones;l.phones=n;paint();if(first)setTimeout(()=>{if(link===l&&l.phones&&dialog?.open)dialog.close()},1600)});
  l.songTimer=setInterval(()=>publishSongs(false),4000);
- window.MusicRhythm.enable(true);window.MusicRhythm.do('wake');
+ window.MusicRhythm.do('wake');
 }
 function stop(){
  const l=link;if(!l)return;link=null;clearInterval(l.songTimer);clearTimeout(l.timer);l.info.off();l.ref.child('cmd').off();l.ref.child('phones').off();
- l.ref.remove().then(()=>l.ref.onDisconnect().cancel()).catch(()=>{});window.MusicRhythm.enable(false);paint();
+ l.ref.remove().then(()=>l.ref.onDisconnect().cancel()).catch(()=>{});window.MusicRhythm.do('stop');paint();
 }
 function build(){
  dialog=document.createElement('dialog');dialog.id='remoteDialog';dialog.setAttribute('aria-labelledby','remoteTitle');
