@@ -101,7 +101,7 @@ function tapEffect(id){
 }
 const current=()=>run?run.switchTo||run.id:cfg.rhythm;
 const actions={
- wake,tap:id=>{if(E.R[id])tapRhythm(id)},effect:id=>{if(id==='fill'||Object.hasOwn(E.effects,id))tapEffect(id)},
+ wake,tap:id=>{if(id==='lukthung')tapRhythm(id)},effect:id=>{if(id==='fill'||Object.hasOwn(E.effects,id))tapEffect(id)},
  gap:v=>{wake();cfg.gap=!!v},random:v=>{cfg.random=!!v},
  seconds:v=>{if(!E.LENGTHS.some(l=>l[0]===v))return;cfg.seconds=v;if(run?.then&&!run.ending){run.endAt=v?ctx.currentTime+v:0;run.limit=v?Date.now()+(v+8)*1000:0}},
  volume:v=>{if(!Number.isFinite(v))return;cfg.volume=Math.min(100,Math.max(0,Math.round(v)));if(master)master.gain.value=level()},
