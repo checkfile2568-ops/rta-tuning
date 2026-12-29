@@ -105,7 +105,7 @@ const actions={
  bpm:v=>{if(!Number.isFinite(v))return;if(v)cfg.bpm[current()]=Math.round(Math.min(180,Math.max(60,v)));else delete cfg.bpm[current()]}, // 0 = original speed
  go:()=>{if(run?.then)finish()},stop:silence
 };
-const state=()=>({on:run?current():null,then:run?.then||null,left:run?.endAt?Math.max(.1,run.endAt-ctx.currentTime):0,chosen:cfg.rhythm,gap:cfg.gap,seconds:cfg.seconds,random:cfg.random,volume:cfg.volume,bpm:bpmOf(current()),audio:ctx?.state==='running'});
+const state=()=>({on:run?current():null,then:run?.then||null,left:run?.endAt?Math.max(.1,run.endAt-ctx.currentTime):0,chosen:cfg.rhythm,gap:cfg.gap,seconds:cfg.seconds,random:false,volume:cfg.volume,bpm:bpmOf(current()),audio:ctx?.state==='running'});
 function draw(){window.dispatchEvent(new CustomEvent('music-rhythm-state',{detail:state()}))}
 window.MusicRhythm=Object.freeze({state,
  do(action,value){if(!Object.hasOwn(actions,action)||document.documentElement.classList.contains('pin-locked'))return;actions[action](value);if(action!=='wake')save();draw()},
