@@ -25,10 +25,10 @@ const R={
   {kick:S('x.......x.o.....'),snare:S('....o.......o...'),shaker:S('x.o-o.o.x.o-o.o.'),conga:[[0,'m',.5],[4,'s',.7],[6,'m',.4],[8,'l',.7],[12,'o',.9],[14,'o',.7]],ching:[[8,'ching',.4]],bass:[[0,45,1],[6,45,.5],[8,43,.8],[12,47,.8]]}]}
 };
 const SAMPLES={
- newrhythm:{name:'จังหวะใหม่',color:'#294a79',bpm:120,files:['rhythm-audio/new-rhythm.m4a']},
- lumzing:{name:'ลำซิ่ง',color:'#a33750',bpm:120,files:['rhythm-audio/lum-zing.m4a']},
- ramwongfile:{name:'รำวง',color:'#947027',bpm:100,files:['rhythm-audio/ramwong.part-00','rhythm-audio/ramwong.part-01','rhythm-audio/ramwong.part-02']},
- laehae:{name:'ลายแห่',color:'#236f72',bpm:120,files:['rhythm-audio/lae-hae.part-00','rhythm-audio/lae-hae.part-01','rhythm-audio/lae-hae.part-02','rhythm-audio/lae-hae.part-03','rhythm-audio/lae-hae.part-04']}
+ newrhythm:{name:'จังหวะใหม่',color:'#294a79',bpm:120,level:.95,files:['rhythm-audio/new-rhythm.m4a']},
+ lumzing:{name:'ลำซิ่ง',color:'#a33750',bpm:120,level:1.8,files:['rhythm-audio/lum-zing.m4a']},
+ ramwongfile:{name:'รำวง',color:'#947027',bpm:100,level:.5,files:['rhythm-audio/ramwong.part-00','rhythm-audio/ramwong.part-01','rhythm-audio/ramwong.part-02']},
+ laehae:{name:'ลายแห่',color:'#236f72',bpm:120,level:.5,files:['rhythm-audio/lae-hae.part-00','rhythm-audio/lae-hae.part-01','rhythm-audio/lae-hae.part-02','rhythm-audio/lae-hae.part-03','rhythm-audio/lae-hae.part-04']}
 };
 const nb=new WeakMap();
 const noise=c=>{let b=nb.get(c);if(!b){b=c.createBuffer(1,c.sampleRate*2,c.sampleRate);const d=b.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;nb.set(c,b)}return b};
