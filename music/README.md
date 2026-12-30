@@ -166,3 +166,11 @@ The welcome screen is shown in every browser with, in order: **เข้าร�
 - **🥁 จังหวะ** beside คลังเพลง / Playlist shows the same rhythm buttons on this device, so one device is enough. The phone remote (QR) works as before.
 - `rhythm-tab.js` is the only loader of the rhythm files (`loadMusicRhythm()`); nothing is downloaded until the tab, the remote or a saved **คั่นจังหวะก่อนขึ้นเพลงใหม่** needs it. That switch now belongs to the main page: it stays on after the remote ends and after a reload, until someone turns it off.
 - The menu strip slides sideways when its tabs do not fit.
+
+## Recorded rhythms and fades (2026-12-29)
+
+- Rhythms shown: ลูกทุ่งช้า (synthesised) and four recordings in `rhythm-audio/` (จังหวะใหม่, ลำซิ่ง, รำวง, ลายแห่). `SAMPLES` in `rhythm-engine.js` holds `file`, `level` (loudness) and `start` (silence to skip at the head).
+- **เฟดอิน** / **เฟดเอาต์** (0, 1, 2, 3, 5, 8 s; first use 2 and 3) shape every rhythm. They are inside **เล่นจังหวะนาน**; if both do not fit they shrink together. With **จนกว่าจะกดเล่นต่อ**, the continue button fades out first and a second press skips the fade. With fade-out off, ลูกทุ่งช้า ends with its drum fill.
+- Recordings stream as one file each, so only the part heard is downloaded. `ramwong.m4a` and `lae-hae.m4a` are the joined `.part-*` files, byte for byte; the parts are no longer used and stay only for pages opened before this version.
+- If a recording does not open within 10 s, a gap uses ลูกทุ่งช้า instead, then the next song starts.
+- Pausing or hiding the video during a gap (also from the phone remote) stops the rhythm and the next song does not start.

@@ -39,7 +39,10 @@
 #rhythmPanel #rpReset{padding:6px 2px;font-size:14px;white-space:nowrap}
 .rp-check{display:flex;align-items:center;gap:10px;min-height:44px}
 #rhythmPanel .rp-check input{width:22px;height:22px;min-height:0;margin:0;accent-color:#ffcf4a}
-@media(min-width:700px){.rp-gap{grid-template-columns:1fr 1fr}.rp-pads{grid-template-columns:repeat(6,minmax(0,1fr))}.rp-fx{grid-template-columns:repeat(8,minmax(0,1fr))}}
+.rp-fades{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.rp-fades label{display:grid;gap:4px;min-width:0;font-size:14px;color:#c4cede}
+#rhythmPanel .rp-fades select{width:100%}
+@media(min-width:700px){.rp-gap{grid-template-columns:1fr 1fr}.rp-fades{grid-column:1/-1}.rp-pads{grid-template-columns:repeat(6,minmax(0,1fr))}.rp-fx{grid-template-columns:repeat(8,minmax(0,1fr))}}
 @media(prefers-reduced-motion:reduce){#rpGap i,#rpGap i:after{transition:none}}
 @media(max-width:359px){#rhythmPanel .rp-fx button{font-size:13px;padding:6px 0}}
 #rhythmPanel #rpGo:disabled,#rhythmPanel #rpStop:disabled{background:#1b2536;color:#7d8aa0;opacity:1}
